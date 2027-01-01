@@ -28,22 +28,13 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
         Ti = propagation.roots.Ti[:, :, k]
         Γ = propagation.roots.Γ[:, k]
         @test norm(A * Ti - Ti * Diagonal(Γ .^ 2)) <= 1e-10 * opnorm(A) * norm(Ti)
-        # The characteristic admittance and the propagation of the currents.
+        # The characteristic admittance.
         Tv = plain.Z[:, :, k] * Ti / Diagonal(Γ)
         @test propagation.Yc[:, :, k] ≈ Ti / Tv
-        @test propagation.H[:, :, k] ≈
-              Ti * Diagonal(exp.(-Γ .* overhead.system.line_length)) / Ti
     end
-    # Over the length ℓ, the propagation of the currents scales each mode by its decay
-    # exp(−α ℓ) and turns it by the phase −β ℓ. At 10 MHz the modes of the overhead pair
-    # travel at 0.99 to 1 times the speed of light.
-    ℓ = overhead.system.line_length
-    for k in (1, 51, 101)
-        Ti = propagation.roots.Ti[:, :, k]
-        carried = diag(Ti \ propagation.H[:, :, k] * Ti)
-        @test abs.(carried) ≈ exp.(-alpha(propagation)[:, k] .* ℓ)
-        @test angle.(carried) ≈ -beta(propagation)[:, k] .* ℓ
-    end
+    # At 10 MHz the modes of the overhead pair travel at 0.99 to 1 times the speed of light.
+    @test alpha(propagation) == real(propagation.roots.Γ)
+    @test beta(propagation) == imag(propagation.roots.Γ)
     @test all(v -> 0.99 < v / 299792458 < 1, velocity(propagation)[:, end])
     # Where the earth formulas write Γ, each formula of the family continues the eigenpairs of
     # `Y Z`, and the pair is the one at the point.
@@ -93,11 +84,6 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
         @test_throws "with no Γ prescribed, the modes take :fan2009" compute(overhead,
             CoaxialFormulation(; modes = id))
     end
-    # The modes of a transposed line keep the real basis of the discrete Fourier transform.
-    transposed = compute(overhead,
-        CoaxialFormulation(; point..., modes = :fan2009, transposition = true))
-    @test all(k -> isapprox(transposed.roots.Ti[:, :, k], [1 1; 1 -1]; atol = 1e-10),
-        axes(transposed.roots.Ti, 3))
     # Where none is written, Γx is solved, and the solved modes form the pair at every
     # frequency of the overhead pair. At 0.1 Hz the pair is the one at Γx = 0, to the step of
     # the difference of the residues.
@@ -180,8 +166,7 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
         Terminal(:core, Solid(:core_metal, Circular(1.0e-3), copper)))
     thin = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "thin_bare_wires",
-            line_length = 1.0),
+            connections = [[:core => 1], [:core => 2]], id = "thin_bare_wires"),
         homogeneous(electric = (; rho = 1000, eps_r = 10));
         frequencies = 10.0 .^ range(-1, 2; length = 31))
     leaking = compute(thin, formulation)
@@ -203,14 +188,13 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     # pair.
     raised = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "raised_bare_wires",
-            line_length = 1.0),
+            connections = [[:core => 1], [:core => 2]], id = "raised_bare_wires"),
         homogeneous(electric = (; rho = 1000));
         frequencies = 10.0 .^ range(-1, 8; length = 19))
     crossed = compute(raised, formulation)
     @test crossed.parameters.frequencies == raised.frequencies[1:18]
     @test all(isfinite, crossed.roots.Γ[:, 19]) && imag(crossed.roots.Γ[1, 19]) < 0
-    # A coaxial cable with its screen grounded, in an earth of 10 000 Ω·m and relative
+    # A coaxial cable in an earth of 10 000 Ω·m and relative
     # permittivity 1. Above the relaxation frequency of the earth, the coaxial mode of the
     # insulation, of relative permittivity 8, is slower than the wave of the earth. The
     # imaginary part of its Γ² over γ₂² is positive, and the mode forms its pair at every
@@ -219,41 +203,15 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     main = Solid(:core_insulation, offset(core, 8.0e-3),
         Material(:insulator; electric = (; rho = 1.0e14, eps_r = 8.0)))
     sheath = Terminal(:sheath, Solid(:sheath_copper, offset(main, 1.0e-3), copper))
-    cable = build(CableDesign, "grounded_screen", core, main, sheath,
+    cable = build(CableDesign, "slow_cable", core, main, sheath,
         Solid(:jacket, offset(sheath, 3.0e-3),
             Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))))
     slow = LineParametersProblem(
         build(CableSystem, [cable], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :sheath => 0]], id = "grounded_screen",
-            line_length = 1.0),
+            connections = [[:core => 1, :sheath => 2]], id = "slow_cable"),
         homogeneous(electric = (; rho = 1.0e4)); frequencies = 10.0 .^
                                                                range(5, 7; length = 5))
     @test compute(slow, formulation).parameters.frequencies == slow.frequencies
-    # Two of these cables 1 m apart, with the screens on index 0. Without the Kron reduction
-    # the first two rows are the cores and the last two the screens. The solved pair is the pair
-    # of the same cables with an index for each conductor, whose rows alternate core and screen.
-    apart = [Placement(-0.5, -1.0), Placement(0.5, -1.0)]
-    grounded = LineParametersProblem(
-        build(CableSystem, [cable, cable], apart;
-            connections = [[:core => 1, :sheath => 0], [:core => 2, :sheath => 0]],
-            id = "grounded_screens", line_length = 1.0),
-        homogeneous(electric = (; rho = 100, eps_r = 10)); frequencies = 10.0 .^
-                                                                         range(2, 3; length = 3))
-    numbered = LineParametersProblem(
-        build(CableSystem, [cable, cable], apart;
-            connections = [[:core => 1, :sheath => 2], [:core => 3, :sheath => 4]],
-            id = "numbered_screens", line_length = 1.0),
-        grounded.earth; frequencies = grounded.frequencies)
-    unreduced = CoaxialFormulation(; modes = :fan2009, kron = false)
-    rows = compute(grounded, unreduced)
-    alternating = compute(numbered, unreduced)
-    @test rows.parameters.frequencies == grounded.frequencies
-    @test isapprox(
-        rows.parameters.Z, alternating.parameters.Z[[1, 3, 2, 4], [1, 3, 2, 4], :];
-        rtol = 1e-9)
-    @test isapprox(
-        rows.parameters.Y, alternating.parameters.Y[[1, 3, 2, 4], [1, 3, 2, 4], :];
-        rtol = 1e-9)
     # A search that does not find a root leaves NaN, and its frequency has no pair.
     short = LineParametersProblem(overhead.system, overhead.earth;
         frequencies = [1.0, 10.0], temperature = overhead.temperature)

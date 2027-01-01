@@ -82,9 +82,9 @@ area of each wire preserved. A design with overlapping regions, or with wires th
 on their course, is refused with an error.
 
 In a block of `@system`, the cables of a line are placed with `@at`, `@trefoil` or `@flat`,
-with the conductor index of each terminal. Conductors with the same index are bundled, and
-conductors with the index 0 are eliminated by Kron reduction. The ideal transposition of the
-phase-domain matrices is selected in the formulation.
+with the conductor index of each terminal. Conductors with the same index are bundled. The
+length of the line, the grounding of its sheaths and earth wires and the transposition of its
+phases are given to its π circuit.
 
 The declared cross-section is meshed for the finite-element formulation. For the coaxial
 formulation, each terminal is represented by an equivalent tubular conductor with the DC
@@ -188,10 +188,10 @@ outline of the part inside it. The 61 wires of the conductor are pressed into th
 after compaction, with the area of each wire preserved.
 
 The cables of the line are placed with `@at` in a flat formation, 0.25 m apart at 1 m depth,
-each with the conductor index of its terminals. The cores are the phases 1 to 3. The screens
-and the laminates, at the potential of the earth along the line, have the index 0 and are
-eliminated by Kron reduction. The line parameters are computed by the default formulation and
-with Pollaczek's earth-return impedance:
+each with the conductor index of its terminals. The cores are the phases 1 to 3. The screen and
+the laminate of a cable are bonded and have the same index. The line parameters are computed by
+the default formulation and with Pollaczek's earth-return impedance. The π circuit is that of
+10 km of this line, with the screens and the laminates grounded at both ends:
 
 ```@example home
 using LineCableModels
@@ -223,10 +223,10 @@ r_ex(boundary(cable)) # [m]
 ```
 
 ```@example home
-system = @system "132kV_flat" line_length = 1000.0 begin
-    @at cable (-0.25, -1.0) core = 1 screen = 0 laminate = 0 # [m]
-    @at cable (0.0, -1.0) core = 2 screen = 0 laminate = 0 # [m]
-    @at cable (0.25, -1.0) core = 3 screen = 0 laminate = 0 # [m]
+system = @system "132kV_flat" begin
+    @at cable (-0.25, -1.0) core = 1 screen = 4 laminate = 4 # [m]
+    @at cable (0.0, -1.0) core = 2 screen = 5 laminate = 5 # [m]
+    @at cable (0.25, -1.0) core = 3 screen = 6 laminate = 6 # [m]
 end
 problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100.0));
     frequencies = [50.0, 1e3, 1e5]) # [Hz]
@@ -235,6 +235,11 @@ result = compute(problem, CoaxialFormulation())
 pollaczek = compute(problem,
     CoaxialFormulation(earth_impedance = :pollaczek1926, earth_admittance = :ideal))
 result.Z[:, :, 1] # [Ω/m] at 50 Hz
+```
+
+```@example home
+circuit = ExactPi(bothends(result, 10e3, :screen)) # [m]
+impedance(circuit).first[:, :, 1] # [Ω] at 50 Hz, between the two ends of the cores
 ```
 
 ## User statistics

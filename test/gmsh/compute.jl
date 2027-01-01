@@ -70,7 +70,7 @@ using LineCableModels.Engine: GmshBackend
             electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
         design = build(CableDesign, id, Terminal(:core, Solid(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
-            connections = [[:core => 1]], id = id, line_length = 1.0)
+            connections = [[:core => 1]], id = id)
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1, 50.0])
@@ -118,7 +118,7 @@ using LineCableModels.Engine: GmshBackend
         design = build(CableDesign, "refused",
             Terminal(:core, Solid(:core, Circular(1.0e-2), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1]], id = "refused", line_length = 1.0)
+            connections = [[:core => 1]], id = "refused")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0])
@@ -135,7 +135,7 @@ using LineCableModels.Engine: GmshBackend
         design = build(CableDesign, "unfactorized",
             Terminal(:core, Solid(:core, Circular(1.0e-2), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1]], id = "unfactorized", line_length = 1.0)
+            connections = [[:core => 1]], id = "unfactorized")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0])
@@ -153,7 +153,7 @@ using LineCableModels.Engine: GmshBackend
         design = build(CableDesign, "conducting-ellipse",
             Terminal(:core, Solid(:core, LineCableModels.Elliptic(9.0e-3, 3.0e-3), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1]], id = "conducting-ellipse", line_length = 1.0)
+            connections = [[:core => 1]], id = "conducting-ellipse")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
@@ -176,7 +176,7 @@ using LineCableModels.Engine: GmshBackend
             (0.004, 0.004), (0.004, 0.01), (0.0, 0.01)])
         design = build(CableDesign, "reflex", Terminal(:core, Solid(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
-            connections = [[:core => 1]], id = "reflex", line_length = 1.0)
+            connections = [[:core => 1]], id = "reflex")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
@@ -222,7 +222,7 @@ using LineCableModels.Engine: GmshBackend
             [[:core => 1]], 1))
         design = build(CableDesign, id, part)
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = connections, id = id, line_length = 1.0)
+            connections = connections, id = id)
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
@@ -251,7 +251,7 @@ using LineCableModels.Engine: GmshBackend
             Solid(:layer, offset(metal, t), Material(:insulator;
                 electric = (; rho = Inf, eps_r = 3))))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1]], id = id, line_length = 1.0)
+            connections = [[:core => 1]], id = id)
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
@@ -284,7 +284,7 @@ using LineCableModels.Engine: GmshBackend
         design = build(CableDesign, "pipe", bundle, pipe,
             Solid(:coating, offset(pipe, 3.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1, :screen => 2, :pipe => 3]], id = "pipe", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2, :pipe => 3]], id = "pipe")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
@@ -305,7 +305,7 @@ using LineCableModels.Engine: GmshBackend
             14.95e-3, 15.05e-3, 5π / 3, 0, 0, Placement(0, 0))
         design = build(CableDesign, "bent-tape", Terminal(:core, Solid(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
-            connections = [[:core => 1]], id = "bent-tape", line_length = 1.0)
+            connections = [[:core => 1]], id = "bent-tape")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [10.0^6.2, 1.0e7])
@@ -339,7 +339,7 @@ using LineCableModels.Engine: GmshBackend
             Solid(:insulation, offset(strand, 1.1e-3),
                 Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1]], id = "pressed-strand", line_length = 1.0)
+            connections = [[:core => 1]], id = "pressed-strand")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1, 1.0e5])
@@ -368,7 +368,7 @@ using LineCableModels.Engine: GmshBackend
         reference = Dict(REFERENCES)["three_cores_steel_pipe"]
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature, frequencies = [1.0e3])
-        formulation = FEM(; bundle = false, kron = false, transposition = false)
+        formulation = FEM()
         result = mktempdir(folder -> cd(() -> compute(problem, formulation), folder))
         Y = result.Y[:, :, 1]
         @test Y ≈ transpose(Y) rtol = 1e-9
@@ -380,7 +380,7 @@ using LineCableModels.Engine: GmshBackend
         diameter = 2LineCableModels.BaseGeometry.far(boundary(design))
         system = build(CableSystem, fill(design, 3),
             trefoil(design; spacing = diameter, at = Placement(0.0, 10.0));
-            connections = [[:core => k] for k in 1:3], id = "trefoil", line_length = 1.0)
+            connections = [[:core => k] for k in 1:3], id = "trefoil")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [1.0e4])
@@ -397,7 +397,7 @@ using LineCableModels.Engine: GmshBackend
         design = first(Dict(REFERENCES)["two_insulated_wires"].system.designs)
         depth = LineCableModels.BaseGeometry.far(boundary(design)) + 0.04e-6
         system = build(CableSystem, [design], [Placement(0.0, -depth)];
-            connections = [[:core => 1]], id = "shallow_wire", line_length = 1.0)
+            connections = [[:core => 1]], id = "shallow_wire")
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); frequencies = [1.0e4])
         result = mktempdir(folder -> cd(() -> compute(problem, FEM()), folder))
         @test result.Y ≈ compute(problem, CoaxialFormulation()).Y rtol = 1e-4
@@ -417,7 +417,7 @@ using LineCableModels.Engine: GmshBackend
             Terminal(:core, Solid(:core_metal, Circular(0.01), copper)))
         system = build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "buried_pair", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "buried_pair")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [1.0e4])
@@ -544,16 +544,16 @@ using LineCableModels.Engine: GmshBackend
             Terminal(:core, Solid(:core_metal, Circular(0.0425 ± 1e-4), copper)))
         system = build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires")
         frequencies = reference.frequencies[1:1]
         problem = LineParametersProblem(system, reference.earth; frequencies)
         deterministic = LineParametersProblem(reference.system, reference.earth; frequencies)
         mktempdir() do folder
             cd(folder) do
                 result = compute(problem,
-                    FEM(; bundle = false, kron = false, transposition = false))
+                    FEM())
                 expected = compute(deterministic,
-                    FEM(; bundle = false, kron = false, transposition = false))
+                    FEM())
                 @test result isa LineParameters{Float64}
                 for quantity in (:Z, :Y)
                     actual = getfield(result, quantity)
@@ -565,7 +565,7 @@ using LineCableModels.Engine: GmshBackend
             end
         end
     end
-    @testset "Conductor reductions" begin
+    @testset "bundle of two cores" begin
         copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
         metal = Terminal(:core, Solid(:core_metal, Circular(10e-3), copper))
@@ -575,20 +575,21 @@ using LineCableModels.Engine: GmshBackend
             Solid(:sheath_jacket, offset(shield, 3e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],
-            id = "two cables/grounded", line_length = 1.0)
+            connections = [[:core => 1, :sheath => 2], [:core => 1, :sheath => 3]],
+            id = "two cables/bundled")
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         mktempdir() do folder
             cd(folder) do
                 path = extension.directory(problem)
-                @test basename(dirname(path)) == "two_cables_grounded"
+                @test basename(dirname(path)) == "two_cables_bundled"
                 result = compute(problem, FEM(); trace = true)
                 coaxial = compute(problem, CoaxialFormulation())
                 @test result.terminals == coaxial.terminals
-                @test result.terminals == ["cable:1:core+cable:2:core", "cable:2:sheath"]
-                @test size(result.Z) == (2, 2, 1)
-                @test size(result.Y) == (2, 2, 1)
-                C = [1.0 0.0; 0.0 0.0; 1.0 0.0; 0.0 1.0]
+                @test result.terminals ==
+                      ["cable:1:core+cable:2:core", "cable:1:sheath", "cable:2:sheath"]
+                @test size(result.Z) == (3, 3, 1)
+                @test size(result.Y) == (3, 3, 1)
+                C = [1.0 0.0 0.0; 0.0 1.0 0.0; 1.0 0.0 0.0; 0.0 0.0 1.0]
                 expected_Z = inv(transpose(C) * inv(result.trace.Z[:, :, 1]) * C)
                 s = im * (2 * π * only(problem.frequencies))
                 expected_Y = s * transpose(C) * inv(result.trace.P[:, :, 1]) * C
@@ -597,53 +598,6 @@ using LineCableModels.Engine: GmshBackend
                 @test norm(result.Y[:, :, 1] - expected_Y) <=
                       1e-12 * norm(result.Y[:, :, 1])
                 @test isempty(readdir(joinpath(folder, ".linecablemodels", "fem")))
-            end
-        end
-    end
-    @testset "FEM transposition" begin
-        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
-        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
-        metal = Terminal(:core, Solid(:core_metal, Circular(10e-3), copper))
-        shield = Terminal(:sheath, Solid(:sheath_copper, Tubular(20e-3, 21e-3), copper))
-        design = build(CableDesign, "coaxial", metal,
-            Solid(:core_insulation, offset(metal, 10e-3), polymer), shield,
-            Solid(:sheath_jacket, offset(shield, 3e-3), polymer))
-        system = build(CableSystem, [design, design],
-            [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],
-            id = "two cables/grounded", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
-        mktempdir() do folder
-            cd(folder) do
-                untransposed = compute(problem,
-                    FEM(; bundle = false, kron = false, transposition = false))
-                transposed = compute(problem,
-                    FEM(; bundle = false, kron = false, transposition = true))
-                # The transposition writes one value on each wrapped diagonal. A cyclic shift
-                # then leaves the transposed matrix unchanged and changes the matrix without it.
-                # The test of `transposition!` in `test/engine/reductions.jl` holds that this
-                # value is the mean of the diagonal.
-                #
-                # The transposed matrix of the second computation is also the mean Ū of the
-                # shifts of the matrix of the first. Both computations solve one problem, so a
-                # run that differs from the other fails here. On macOS and Windows, Gmsh
-                # numbers the nodes of one mesh differently on each run, and the round-off of
-                # the solve changes with that order. On macOS Intel the two runs differed by
-                # 4.6e-12 of the norm. A shift moves the matrix without the transposition by
-                # 0.3 of its norm, so the bound is 1e-10.
-                shift = circshift(1:4, 1)
-                for (quantity, original, computed) in
-                    ((:Z, untransposed.Z, transposed.Z),
-                    (:Y, untransposed.Y, transposed.Y))
-                    @testset "$quantity transposition k=$k" for k in
-                                                                eachindex(problem.frequencies)
-                        T, U = computed[:, :, k], original[:, :, k]
-                        @test T[shift, shift] == T
-                        @test norm(U[shift, shift] - U) > 1e-3 * norm(U)
-                        Ū = sum(U[circshift(1:4, j), circshift(1:4, j)] for j in 0:3) / 4
-                        @test norm(T - Ū) <= 1e-10 * norm(U)
-                    end
-                end
             end
         end
     end

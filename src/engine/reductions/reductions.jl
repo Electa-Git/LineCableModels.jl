@@ -37,11 +37,10 @@ $(TYPEDEF)
 
 The Kron reduction of a matrix of impedances or potential coefficients: the rows that it
 keeps, the rows that it eliminates, and the arrays in which [`evaluate!`](@ref) computes it.
-An eliminated conductor is at zero voltage.
+The voltage of an eliminated row is zero. A [`BundleReduction`](@ref) eliminates by it the
+rows of a bundle but the first.
 
-`KronReduction{T}(connection, label, options)` eliminates the conductors with the connection
-index zero, or none when the option `kron` is false.
-`KronReduction{T}(kept, eliminated, terminals)` takes the rows as given.
+`KronReduction{T}(kept, eliminated)` allocates the arrays.
 
 $(TYPEDFIELDS)
 """
@@ -50,8 +49,6 @@ struct KronReduction{T <: Real}
     kept::Vector{Int}
     "Rows to eliminate."
     eliminated::Vector{Int}
-    "Label of each kept row."
-    terminals::Vector{String}
     """
     The matrix with its kept rows and columns first and the eliminated ones after them. An
     evaluation writes its result over the kept block \\[Ω/m or m/F\\].
@@ -61,18 +58,10 @@ struct KronReduction{T <: Real}
     pivots::Vector{BlasInt}
 end
 
-function KronReduction{T}(kept::Vector{Int}, eliminated::Vector{Int},
-        terminals::Vector{String}) where {T <: Real}
+function KronReduction{T}(kept::Vector{Int}, eliminated::Vector{Int}) where {T <: Real}
     n = length(kept) + length(eliminated)
-    return KronReduction{T}(kept, eliminated, terminals, Matrix{Complex{T}}(undef, n, n),
+    return KronReduction{T}(kept, eliminated, Matrix{Complex{T}}(undef, n, n),
         Vector{BlasInt}(undef, length(eliminated)))
-end
-
-function KronReduction{T}(connection::Vector{Int}, label::Vector{String},
-        options::FormulationOptions) where {T <: Real}
-    eliminated = options.kron ? findall(iszero, connection) : Int[]
-    kept = setdiff(eachindex(connection), eliminated)
-    return KronReduction{T}(kept, eliminated, label[kept])
 end
 
 """
@@ -83,32 +72,25 @@ voltage, and the current of the bundle is the sum of their currents. The row of 
 conductor of a bundle becomes the row of the bundle. The voltages of the others less that of
 the first are zero, and a [`KronReduction`](@ref) eliminates their rows.
 
-`BundleReduction{T}(connection, label, options)` bundles the conductors of each connection
-index `k ≥ 1`. The kept rows start with the first conductor of each index, in the order of
-`connection`, and the conductors of index zero come last. The label of a bundle joins those
-of its conductors by `+`. When the option `bundle` is false, each conductor stays a row of
-its own, and the other conductors of each index follow the first ones.
+`BundleReduction{T}(connection, label)` bundles the conductors of each connection index. The
+bundles are in the order in which `connection` first has their indices.
 
 $(TYPEDFIELDS)
 """
 struct BundleReduction{T <: Real}
     "Rows of each bundle. A conductor that shares its voltage with no other is a bundle of one."
     bundles::Vector{Vector{Int}}
+    "Label of each bundle: those of its conductors, joined by `+`."
+    terminals::Vector{String}
     "Elimination of every row of a bundle but the first."
     kron::KronReduction{T}
 end
 
-function BundleReduction{T}(connection::Vector{Int}, label::Vector{String},
-        options::FormulationOptions) where {T <: Real}
-    bundles = [findall(==(k), connection) for k in unique(filter(>(0), connection))]
-    if !options.bundle
-        others = Int[i for rows in bundles for i in rows[2:end]]
-        bundles = [[i] for i in [first.(bundles); others]]
-    end
-    append!(bundles, [[i] for i in findall(iszero, connection)])
-    return BundleReduction{T}(bundles,
-        KronReduction{T}(first.(bundles), Int[i for rows in bundles for i in rows[2:end]],
-            [join(label[rows], "+") for rows in bundles]))
+function BundleReduction{T}(
+        connection::Vector{Int}, label::Vector{String}) where {T <: Real}
+    bundles = [findall(==(k), connection) for k in unique(connection)]
+    return BundleReduction{T}(bundles, [join(label[rows], "+") for rows in bundles],
+        KronReduction{T}(first.(bundles), Int[i for rows in bundles for i in rows[2:end]]))
 end
 
 """
@@ -194,71 +176,24 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Allocate the reductions of a computation and the arrays of the inversions after them. The
-Kron reduction acts on the matrix that the bundle reduction returns. With `m` the number of
-rows that both keep, `M_r` has `m` rows and columns, `identity` is the identity matrix of
-order `m`, each of `Complex{T}`, and the integer vector `pivots` has `m` entries.
+Allocate the bundle reduction of a computation and the arrays of the inversions after it. With
+`m` the number of bundles, `M_r` has `m` rows and columns, `identity` is the identity matrix
+of order `m`, each of `Complex{T}`, and the integer vector `pivots` has `m` entries.
 
 # Arguments
 
 - `T`: real number type of the computation.
 - `system`: cable system, whose terminals have the conductor index and the label of each
   conductor.
-- `options`: formulation options that select the bundle and Kron reductions.
 
 # Returns
 
-- A named tuple of `bundle`, a [`BundleReduction`](@ref), `kron`, a [`KronReduction`](@ref),
-  `M_r`, `identity` and `pivots`.
+- A named tuple of `bundle`, a [`BundleReduction`](@ref), `M_r`, `identity` and `pivots`.
 """
-function initialize_buffers(::Type{T}, system::CableSystem,
-        options::FormulationOptions) where {T <: Real}
-    connection = [row.connection for row in system.terminals]
-    bundle = BundleReduction{T}(connection, [row.label for row in system.terminals], options)
-    kron = KronReduction{T}(
-        connection[bundle.kron.kept], bundle.kron.terminals, options)
-    m = length(kron.kept)
-    return (; bundle, kron, M_r = Matrix{Complex{T}}(undef, m, m),
+function initialize_buffers(::Type{T}, system::CableSystem) where {T <: Real}
+    bundle = BundleReduction{T}([row.connection for row in system.terminals],
+        [row.label for row in system.terminals])
+    m = length(bundle.bundles)
+    return (; bundle, M_r = Matrix{Complex{T}}(undef, m, m),
         identity = Matrix{Complex{T}}(I, m, m), pivots = Vector{BlasInt}(undef, m))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Replace `matrix` by its ideal transposition, the mean over the ``n`` cyclic permutations of
-its rows and columns:
-
-```math
-\\bar{M}_{ij} = \\frac{1}{n} \\sum_{k = 0}^{n - 1} M_{i + k, j + k},
-```
-
-with the indices taken cyclically, modulo ``n``. The entries of each cyclic diagonal, the
-entries ``(i, j)`` of one value of ``j - i`` modulo ``n``, are replaced by their mean, so the
-result is a circulant matrix.
-
-# Arguments
-
-- `matrix`: square matrix of impedances \\[Ω/m\\] or admittances \\[S/m\\], one row per
-  conductor.
-
-# Returns
-
-- `matrix`, with circulant entries in its original unit \\[Ω/m or S/m\\].
-
-# Errors
-
-- Throws `DimensionMismatch` when `matrix` is not square.
-"""
-function transposition!(matrix::AbstractMatrix)
-    n = checksquare(matrix)
-    for offset in 0:(n - 1)
-        total = zero(eltype(matrix))
-        for row in 1:n
-            total += matrix[row, 1 + mod(row - 1 + offset, n)]
-        end
-        for row in 1:n
-            matrix[row, 1 + mod(row - 1 + offset, n)] = total / n
-        end
-    end
-    return matrix
 end

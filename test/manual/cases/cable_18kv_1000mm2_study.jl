@@ -73,7 +73,7 @@ problem = @parametric begin
     end
     system = build(CableSystem, fill(design, 3), placements;
         connections = [[:core => 3k - 2, :sheath => 3k - 1, :jacket => 3k] for k in 1:3],
-        id = "cable_18kv_1000mm2_trefoil", line_length = 1000.0)
+        id = "cable_18kv_1000mm2_trefoil")
     LineParametersProblem(system,
         homogeneous(electric = (; (rho, eps_r) in [(100.0, 10.0), (1000.0, 5.0)]));
         temperature = 20.0 in limits(20, 90), # [°C]

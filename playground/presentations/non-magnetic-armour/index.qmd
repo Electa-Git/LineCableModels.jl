@@ -338,13 +338,17 @@ end
 
 ```{.julia .lcm-cell autorun="true"}
 earth = homogeneous(rho = 1.0, eps_r = 10.0) # a seabed of sand saturated with sea water
-system(design) = @system "one cable" line_length = 20_000.0 begin
-    @at design (0.0, -1.5) core_a = 1 sheath_a = 2 core_b = 3 sheath_b = 4 core_c = 5 sheath_c = 6 armour = 0
+system(design) = @system "one cable" begin
+    @at design (0.0, -1.5) core_a = 1 sheath_a = 2 core_b = 3 sheath_b = 4 core_c = 5 sheath_c = 6 armour = 7
 end
 order = 20 # the orders of the field inside the armour: the proximity of cores and sheaths
 formulation = CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
     insulation_impedance = :ametani1980 => (; order), shunt = :series => (; order))
-parameters(design, f) = compute(LineParametersProblem(system(design), earth; frequencies = f), formulation)
+function parameters(design, f) # per metre, with the armour grounded
+    line = compute(LineParametersProblem(system(design), earth; frequencies = f), formulation)
+    circuit = NominalPi(bothends(line, 1, :armour))
+    return (Z = impedance(circuit).first, Y = sum(admittance(circuit)))
+end
 cores, sheaths = 1:2:5, 2:2:6
 I = 1_000.0 .* [1, cis(-2π / 3), cis(2π / 3)] # [A]
 bonded(Z) = Z[cores, cores] - Z[cores, sheaths] * (Z[sheaths, sheaths] \ Z[sheaths, cores]) # sheaths at both ends

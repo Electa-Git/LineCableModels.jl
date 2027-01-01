@@ -27,7 +27,7 @@ problem = @parametric begin
         end
         insulation(below, xlpe; t = 5.0e-3 in percent(-5, 10)) # [m]
     end
-    system = @system "pair" line_length = 1000.0 begin # [m]
+    system = @system "pair" begin # [m]
         @at cable (0.0, -1.0) core = 1 # [m]
         @at cable (0.2, -1.0) core = 2 # [m]
     end
@@ -55,7 +55,7 @@ of its own:
 
 ```julia
 depth = 1.0 in limits(0.8, 1.2) # [m]
-system = @system "pair" line_length = 1000.0 begin
+system = @system "pair" begin
     @at cable (0.0, -depth) core = 1
     @at cable (0.2, -depth) core = 2
 end
@@ -75,7 +75,7 @@ soils = @parametric begin
         end
         insulation(below, xlpe; t = 5.0e-3) # [m]
     end
-    system = @system "wire" line_length = 1000.0 begin # [m]
+    system = @system "wire" begin # [m]
         @at cable (0.0, -1.0) core = 1 # [m]
     end
     earth = homogeneous(
@@ -148,7 +148,7 @@ wire = @parametric begin
         end
         insulation(below, xlpe; t = 5.0e-3 in percent(-10, 10)) # [m]
     end
-    system = @system "wire" line_length = 1000.0 begin # [m]
+    system = @system "wire" begin # [m]
         @at cable (0.0, -1.0) core = 1 # [m]
     end
     LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); # [Ω·m]
@@ -281,7 +281,7 @@ study = @parametric begin
         end
         insulation(below, xlpe; t = 5.0e-3 in percent(-5, 10)) # [m]
     end
-    system = @system "wire" line_length = 1000.0 begin # [m]
+    system = @system "wire" begin # [m]
         @at cable (0.0, -1.0) core = 1 # [m]
     end
     LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); # [Ω·m]

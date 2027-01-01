@@ -21,7 +21,7 @@ Write the modal matrix of the line at the `sample` into `M`:
 M = Z - \\Gamma_x^2 Y^{-1}.
 ```
 
-For the conductors of an untransposed line of cables with metal around their members, with one
+For a line without bundles, of cables with metal around their members, with one
 earth formula for all pairs in both earth slots, the matrix is the cable-internal term plus the
 formula's earth-return term by [`modal!`](@ref):
 
@@ -43,7 +43,7 @@ by the point.
 # Arguments
 
 - `state`: computation of the coaxial formulation.
-- `M`: destination of the order of the kept conductors \\[Ω/m\\].
+- `M`: destination of the order of the bundles \\[Ω/m\\].
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
   wavenumber `Γ` \\[1/m\\] and the transverse wavenumbers `κ` \\[1/m\\] of the two media.
 
@@ -56,7 +56,7 @@ function modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix,
         sample::NamedTuple)::Union{Nothing, AbstractMatrix} where {T <: Real}
     sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
     (; formulation, buffers, input) = state
-    (; Zin, Pin, Mg, bundle, kron) = buffers
+    (; Zin, Pin, Mg, bundle) = buffers
     s = Complex{T}(im * (2T(π) * sample.f))
     w = sample.Γ^2
     formulas = (Tuple(formulation.earth_impedance)...,
@@ -65,15 +65,14 @@ function modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix,
         # The map over the tuple of formulas unrolls, where `allequal` dispatches on each
         # formula at run time.
         if input.metals === input.cables &&
-           isempty(bundle.kron.eliminated) && isempty(kron.eliminated) &&
-           !formulation.options.transposition &&
+           isempty(bundle.kron.eliminated) &&
            all(map(isequal(first(formulas)), formulas))
             modal!(first(formulas), Mg, buffers, input.cables, sample, s)
-            # Without an eliminated row, the bundle reduction alone orders the rows.
-            rows, cable = bundle.kron.kept, input.cable
-            for (b, j) in enumerate(rows), (a, i) in enumerate(rows)
+            # Without bundles, the rows are the conductors in their order.
+            (; cable) = input
+            for j in eachindex(cable), i in eachindex(cable)
 
-                M[a, b] = Zin[i, j] - w / s * Pin[i, j] + Mg[cable[i], cable[j]]
+                M[i, j] = Zin[i, j] - w / s * Pin[i, j] + Mg[cable[i], cable[j]]
             end
         else
             (; Y, M_r, pivots, identity) = buffers
@@ -544,16 +543,7 @@ function Computation(problem::LineParametersProblem{T}, input,
     media = formulation.equivalent_earth(problem.earth, formulation.earth_properties,
         first(problem.frequencies))
     P = @NamedTuple{f::T, media::typeof(media), Γ::C, κ::NTuple{2, C}, q::Vector{C}, λ::C}
-    # The real basis of the discrete Fourier transform, the cosines and the sines: the current
-    # vectors of the modes of a transposed line. Each order j has its cosine, and its sine
-    # where that is not zero. A line without the transposition has no such basis.
-    basis = zeros(T, m, formulation.options.transposition ? m : 0)
-    for (column, q) in enumerate(eachcol(basis))
-        j = column ÷ 2
-        q .= (column > 1 && isodd(column) ? sin : cos).(2T(π) * j .* (0:(m - 1)) ./ m)
-        q ./= norm(q)
-    end
-    eigentracking = (; basis, eigenpairs = Ref{Eigen{C, C, Matrix{C}, Vector{C}}}(),
+    eigentracking = (; eigenpairs = Ref{Eigen{C, C, Matrix{C}, Vector{C}}}(),
         previous = Union{Tuple{}, Tuple{P}, NTuple{2, P}}[() for _ in 1:m])
     A = zeros(C, m, m)
     search = (; A, eigen = EigenWs(A; lvecs = true, rvecs = true), direction = zeros(C, m),
@@ -571,7 +561,7 @@ Return the line parameters of the problem of `state` with its modes, the last st
 [`compute`](@ref) on either backend. The slot `modes` of the formulation contains the formula
 by which the modes are continued from one frequency to the next. [`step!`](@ref) computes the
 frequencies that remain, finds the roots and writes `Z` and `Y`. The terminals of the record
-are those kept by the reductions of the formulation.
+are the bundles of the conductors.
 
 # Arguments
 
@@ -592,7 +582,7 @@ are those kept by the reductions of the formulation.
 - A [`PropagationParameters`](@ref) record. Its `roots` cover every frequency of `problem`,
   with the roots that the loop accepted, and NaN for a mode that it did not. Under a
   prescribed ``\\Gamma_x`` every mode is an eigenpair of `Y Z`, and all are accepted. Its
-  `parameters`, `Yc` and `H` cover the frequencies where the modes form the pair, all of
+  `parameters` and `Yc` cover the frequencies where the modes form the pair, all of
   them under a prescribed ``\\Gamma_x``. The arrays of the trace of `parameters` are empty.
   Under the option `trace`, the steps of the loop are recorded in its own trace.
 """
@@ -606,8 +596,7 @@ function solve!(state::Computation{
     C = Complex{T}
     empty = Array{C, 3}(undef, 0, 0, 0)
     parameters = LineParameters{T}(Z[:, :, valid], Y[:, :, valid],
-        problem.frequencies[valid], buffers.kron.terminals,
-        convert(T, problem.system.line_length), formulation,
+        problem.frequencies[valid], buffers.bundle.terminals, formulation,
         (Z = empty, P = empty, Zin = empty, Pin = empty, Zg = empty, Pg = empty))
     return PropagationParameters(parameters, problem.frequencies, roots, trace)
 end

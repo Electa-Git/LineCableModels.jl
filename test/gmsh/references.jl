@@ -8,7 +8,7 @@ using LinearAlgebra: norm
 
 @testset verbose=true "Gmsh references" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
-    formulation = FEM(; bundle = false, kron = false, transposition = false)
+    formulation = FEM()
     # Bare wires in air, insulated wires in the earth, three cores in a magnetic pipe and a
     # sector. The other systems take one of these paths through Gmsh and GetDP.
     small = ("overhead_bare_wires", "two_insulated_wires", "three_cores_steel_pipe",
@@ -42,7 +42,6 @@ using LinearAlgebra: norm
                       ["cable:$k:$(terminal.name)"
                        for (k, design) in enumerate(problem.system.designs)
                        for terminal in terminals(design)]
-                @test result.line_length == problem.system.line_length
                 # Gmsh decides on the mesh in floating point, so that a build is the system and the
                 # versions of Gmsh and GetDP. The rows are from one build. The others were at most
                 # 6e-4 of the largest diagonal entry away: macOS on both processors, Windows, and
@@ -56,7 +55,7 @@ using LinearAlgebra: norm
                     end
                 end
                 @test size(result.trace.Z) == size(result.trace.P) == (n, n, samples)
-                # Without reductions, the trace has the series impedances of the result and
+                # Without bundles, the trace has the series impedances of the result and
                 # the potential coefficients in m/F, with Y = s P⁻¹.
                 @test result.trace.Z == result.Z
                 for (k, f) in enumerate(problem.frequencies)

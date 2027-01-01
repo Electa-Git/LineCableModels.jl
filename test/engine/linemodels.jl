@@ -13,7 +13,7 @@ using LinearAlgebra: Diagonal, I
     problem = flat_problem(; frequencies = [50.0, 1.0e3, 1.0e5])
 
     @testset "exact circuit" begin
-        line = compute(problem, CoaxialFormulation())
+        line = grounded_cores(compute(problem, CoaxialFormulation()))
         for ℓ in (1.0, 1.0e3, 1.0e4)
             circuit = @inferred ExactPi(line; line_length = ℓ)
             for k in eachindex(line.frequencies), side in (:first, :last)
@@ -24,8 +24,7 @@ using LinearAlgebra: Diagonal, I
                 @test I + B * circuit.Yshunt[side][:, :, k] ≈ A rtol = 1e-11
             end
         end
-        circuit = ExactPi(line)
-        @test circuit.Yseries == ExactPi(line; line_length = 1.0e4).Yseries
+        circuit = ExactPi(line; line_length = 1.0e4)
         @test circuit.line_length == 1.0e4
         @test circuit.frequencies == line.frequencies
         @test circuit.terminals == line.terminals
@@ -38,12 +37,12 @@ using LinearAlgebra: Diagonal, I
     @testset "modes of unlike attenuation" begin
         point = :martins2026 => (Γ = 0,)
         modes = compute(
-            flat_problem(; frequencies = [1.0e4, 1.0e5], line_length = 1.0e5, grounded = false),
+            flat_problem(; frequencies = [1.0e4, 1.0e5]),
             CoaxialFormulation(earth_impedance = point, earth_admittance = point,
                 modes = :fan2009))
         low, high = extrema(alpha(modes)[:, 1])
         @test 1.0e5 * (high - low) > 30
-        circuit = ExactPi(modes.parameters)
+        circuit = ExactPi(modes.parameters; line_length = 1.0e5)
         for k in 1:2
             Ti, Γ = modes.roots.Ti[:, :, k], modes.roots.Γ[:, k]
             Tv = modes.parameters.Z[:, :, k] * Ti / Diagonal(Γ)
@@ -70,7 +69,7 @@ using LinearAlgebra: Diagonal, I
     end
 
     raw = compute(
-        flat_problem(; frequencies = [50.0, 1.0e3, 1.0e5], grounded = false), CoaxialFormulation())
+        flat_problem(; frequencies = [50.0, 1.0e3, 1.0e5]), CoaxialFormulation())
 
     # The reference multiplies the transfer matrices of the sections. Beyond some 1.5 km at 100 kHz the
     # product in Float64 loses the more attenuated modes, and with them its digits. `orders` contains,
@@ -141,8 +140,7 @@ using LinearAlgebra: Diagonal, I
                 Solid(:metal, Circular(12.0e-3),
                     Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00403)))))
         system = build(CableSystem, fill(wire, length(places)), places;
-            connections = [[:phase => k] for k in eachindex(places)], id = "overhead",
-            line_length = 1.0)
+            connections = [[:phase => k] for k in eachindex(places)], id = "overhead")
         return compute(
             LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); raw.frequencies),
             CoaxialFormulation())
@@ -169,8 +167,7 @@ using LinearAlgebra: Diagonal, I
     # couplings of the mean of the matrices. The order of the phases differs at the two ends, and so do
     # the couplings of the shunt admittances there. Their sum is that of the mean.
     @testset "transposition with grounded joints" begin
-        mean = ExactPi(compute(problem, CoaxialFormulation(transposition = true));
-            line_length = 1500.0)
+        mean = ExactPi(grounded_cores(raw; transposed = true); line_length = 1500.0)
         circuit = ExactPi(transposed(repeat(bothends(raw, 500.0, :sheath), 3), :core))
         @test circuit.Yseries.first ≈ mean.Yseries.first rtol = 1e-5
         @test sum(circuit.Yshunt) ≈ sum(mean.Yshunt) rtol = 1e-5
@@ -192,10 +189,28 @@ using LinearAlgebra: Diagonal, I
         @test labels == ["cable:2:phase+cable:3:phase", "cable:1:phase"]
     end
 
+    # The two poles of one cable, and the same poles of two cables in parallel. The name of a pole
+    # has the sign that joins the labels of a bundle.
+    @testset "a terminal named pole+" begin
+        poles = (Symbol("pole+"), Symbol("pole-"))
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8))
+        inner = Terminal(poles[1], Solid(:inner, Circular(10.0e-3), copper))
+        insulation = Solid(:insulation, offset(inner, 10.0e-3),
+            Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3)))
+        design = build(CableDesign, "bipole", inner, insulation,
+            Terminal(poles[2], Solid(:outer, offset(insulation, 2.0e-3), copper)))
+        system = build(
+            CableSystem, [design, design], [Placement(x, -1.0) for x in (0.0, 1.0)];
+            connections = [[poles[1] => 1, poles[2] => 2] for _ in 1:2], id = "bipole")
+        line = compute(
+            LineParametersProblem(system, homogeneous(electric = (; rho = 100.0));
+                frequencies = [50.0]), CoaxialFormulation())
+        @test only(bothends(line, 1.0e3, poles[1])).first == [0, 2]
+        @test only(bothends(line, 1.0e3, poles[2])).first == [1, 0]
+    end
+
     @testset "connections" begin
-        bare = compute(problem, CoaxialFormulation())
-        # A terminal on connection index 0 is not in the line parameters.
-        @test_throws "no conductor of the line is a terminal :sheath" bothends(bare, 1.0, :sheath)
+        @test_throws "no conductor of the line is a terminal :screen" bothends(raw, 1.0, :screen)
         @test_throws ArgumentError crossbonded(raw, ℓ, :screen)
         @test_throws ArgumentError crossbonded(raw, ℓ, :sheath, [[1, 2]])
         @test_throws ArgumentError transposed(raw, ℓ, :core, [[1, 2, 3], [3]])
@@ -204,11 +219,11 @@ using LinearAlgebra: Diagonal, I
         @test_throws "a route of one section" transposed(raw, 1500.0, :core)
         @test_throws DimensionMismatch Section(raw, 1.0, [1, 2, 3])
         for length in (0.0, -1.0, Inf)
-            @test_throws DomainError ExactPi(bare; line_length = length)
+            @test_throws DomainError ExactPi(raw; line_length = length)
             @test_throws DomainError bothends(raw, (1.0, length), :sheath)
         end
         other = compute(
-            flat_problem(; frequencies = [60.0], grounded = false), CoaxialFormulation())
+            flat_problem(; frequencies = [60.0]), CoaxialFormulation())
         @test_throws ArgumentError ExactPi([Section(raw, 1.0), Section(other, 1.0)])
     end
 
@@ -216,7 +231,7 @@ using LinearAlgebra: Diagonal, I
     @testset "inference" begin
         function sequence_circuits(f, lengths = (500, 480.0, 510))
             line = compute(
-                flat_problem(; frequencies = [f], grounded = false), CoaxialFormulation())
+                flat_problem(; frequencies = [f]), CoaxialFormulation())
             return fortescue(ExactPi(repeat(crossbonded(line, lengths, :sheath), 2)))
         end
         @test map(sequence_circuits, [50.0, 100.0]) isa Vector{ExactPi{Float64, :sequences}}

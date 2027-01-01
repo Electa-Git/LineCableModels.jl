@@ -16,7 +16,7 @@ description = "Three 380 kV cables of 2000 mm² in a vertical flat formation fro
 
 problem = include(joinpath(@__DIR__, "..", "..", "references", case, "problem.jl"))
 analytical = compute(problem,
-    CoaxialFormulation(bundle = false, kron = false, transposition = false))
+    CoaxialFormulation())
 indices = 1:10:101
 
 fem_problem = LineParametersProblem(problem.system, problem.earth;
@@ -24,7 +24,7 @@ fem_problem = LineParametersProblem(problem.system, problem.earth;
     frequencies = problem.frequencies[indices])
 # With `workers = 1`, the run meshes and solves one frequency at a time. The largest
 # process takes 26 GB.
-fem = compute(fem_problem, FEM(bundle = false, kron = false, transposition = false);
+fem = compute(fem_problem, FEM();
     keep_run_directory = true, workers = 1)
 
 folder = joinpath(pwd(), ".linecablemodels", "cases", case,
@@ -35,8 +35,7 @@ open(joinpath(folder, "matrices.csv"), "w") do io
     println(io, "# Conductors in row/column order: ",
         join(("$i = $label" for (i, label) in enumerate(analytical.terminals)), ", "))
     println(io, "# Units: frequency in Hz; Z in ohm/m and Y in S/m, per unit length")
-    println(io, "# Source: fem = FEM(bundle = false, kron = false, ",
-        "transposition = false), 11 frequencies")
+    println(io, "# Source: fem = FEM(), 11 frequencies")
     println(io, "source,frequency_hz,quantity,row,column,real,imaginary")
     for k in eachindex(fem.frequencies),
         (quantity, matrices) in (("Z", fem.Z), ("Y", fem.Y)),

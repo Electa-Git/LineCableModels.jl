@@ -10,7 +10,7 @@ This example covers:
 
 1. Obtaining the resistivity of a solid core from its specified DC resistance.
 2. Computing the line parameters of the nine conductors of the system.
-3. Eliminating the sheaths and armors of a system with both grounded at both ends.
+3. Computing the π circuit of 50 km of the line with sheaths and armors grounded at both ends.
 4. Evaluating the effect of a prescribed longitudinal wavenumber on the series impedance.
 =#
 
@@ -104,11 +104,11 @@ The core, sheath and armor of cable `i` are connected to conductors `3i − 2`, 
 earth = homogeneous(electric = (; rho = 1_000.0, eps_r = 10.0)) # [Ω·m]
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 
-# Cable positions and cable system for a line 20 km long:
+# Cable positions and cable system:
 placements = [Placement(x, -1.0) for x in (-1.0, 0.0, 1.0)] # [m]
 system = build(CableSystem, fill(design, 3), placements;
     connections = [[:core => 3i - 2, :sheath => 3i - 1, :armor => 3i] for i in 1:3],
-    id = "cable_525kv_subsea_armoured_ac_flat", line_length = 20_000.0) # [m]
+    id = "cable_525kv_subsea_armoured_ac_flat")
 
 # Line parameters problem at 70 °C:
 problem = LineParametersProblem(system, earth; temperature = 70.0, frequencies) # [°C]
@@ -120,9 +120,9 @@ result.terminals
 #=
 ## Line parameters at power frequency
 
-Since no two terminals share an index and no terminal has the index zero, the bundle and
-Kron reductions leave the nine conductors unchanged. The matrices at the frequency closest
-to 50 Hz are presented below, with `Z` in Ω/km and `Y` in µS/km, rounded.
+No two terminals share an index, and each of the nine conductors has a row in the matrices. The
+matrices at the frequency closest to 50 Hz are presented below, with `Z` in Ω/km and `Y` in
+µS/km, rounded.
 =#
 
 # Frequency closest to 50 Hz:
@@ -144,25 +144,20 @@ round.(imag(result.Y[:, :, k]) .* 1e9; digits = 1) # [µS/km]
 #=
 ## Sheaths and armors grounded at both ends
 
-The sheath and the armor of each cable are connected to the index 0, and the Kron reduction
-eliminates them from the matrices. The resulting system retains the three cores.
+The line parameters contain the sheaths and the armors as conductors. The length of the line and
+their grounding are given to its π circuit. In the circuit of 50 km below, their voltage is
+zero at the two ends, and the three cores are its rows.
 =#
 
-# Cable system with grounded sheaths and armors:
-grounded = build(CableSystem, fill(design, 3), placements;
-    connections = [[:core => i, :sheath => 0, :armor => 0] for i in 1:3],
-    id = "cable_525kv_grounded_screens", line_length = 20_000.0) # [m]
-grounded_problem = LineParametersProblem(grounded, earth; temperature = 70.0, frequencies)
-
-# Compute the line parameters and inspect the row labels:
-grounded_result = compute(grounded_problem, CoaxialFormulation())
-grounded_result.terminals
+# π circuit of 50 km with sheaths and armors grounded at both ends, and its row labels:
+circuit = ExactPi(bothends(result, 50e3, :sheath, :armor)) # [m]
+circuit.terminals
 
 # Series impedance of the three cores:
-grounded_result.Z[:, :, k] # [Ω/m]
+impedance(circuit).first[:, :, k] # [Ω]
 
-# Shunt admittance of the three cores:
-grounded_result.Y[:, :, k] # [S/m]
+# Shunt admittance of the three cores at the first end:
+admittance(circuit).first[:, :, k] # [S]
 
 #=
 ## Prescribed longitudinal wavenumber
@@ -204,6 +199,6 @@ This example has demonstrated how to:
 
 1. Obtain the resistivity of a solid core from its specified DC resistance.
 2. Compute the line parameters of a three-phase system of armored cables.
-3. Eliminate grounded sheaths and armors with the Kron reduction.
+3. Ground the sheaths and the armors at both ends of the line in its π circuit.
 4. Evaluate the effect of a prescribed longitudinal wavenumber on the series impedance.
 =#

@@ -49,7 +49,6 @@ using .Engine: ε₀, μ₀, AbstractFormula, admittivity, domain,
                GmshBackend, backend, meshreport, LineParameters, PropagationParameters,
                alpha, beta,
                velocity, BundleReduction, KronReduction, factorize!,
-               transposition!,
                SommerfeldIntegral, integrate, Λ,
                ParametricResults, draws, sobol,
                @parametric, @formulation, @air, @earth, @mixed
@@ -91,7 +90,7 @@ public Engine, BaseGeometry, defaults, select, AbstractFormulation, AbstractBack
 public ε₀, μ₀, LCMBackend, GmshBackend, backend, meshreport, PiModel
 public AbstractFormula
 public admittivity, domain, impedance!, potential!, evaluate!,
-       initialize_buffers, BundleReduction, KronReduction, factorize!, transposition!,
+       initialize_buffers, BundleReduction, KronReduction, factorize!,
        SommerfeldIntegral, integrate, nominal, tolerance, Λ
 
 include("map.jl")

@@ -37,7 +37,7 @@ end
     trefoil = build(CableSystem, fill(first(reference.system.designs), 3),
         [Placement(-R, -1), Placement(R, -1), Placement(0, -1 + sqrt(3) * R)];
         connections = [[:core => 1], [:core => 2], [:core => 3]],
-        id = "touching_trefoil", line_length = 1.0)
+        id = "touching_trefoil")
     copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
     bore = Enclosure(
         :duct, LineCableModels.Elliptic(30e-3, 20e-3),
@@ -47,7 +47,7 @@ end
         Solid(:wall, offset(bore, 3e-3), Material(:insulator;
             electric = (; rho = Inf, eps_r = 3))))
     wall = build(CableSystem, [duct], [Placement(0, -1)];
-        connections = [[:core => 1]], id = "elliptical-duct-wall", line_length = 1.0)
+        connections = [[:core => 1]], id = "elliptical-duct-wall")
     problems = [[case => LineParametersProblem(reference.system, reference.earth;
                      temperature = reference.temperature, frequencies = reference.frequencies[1:1])
                  for (case, reference) in REFERENCES];
@@ -100,7 +100,7 @@ end
             Solid(:insulation, offset(bar, 0.3e-3),
                 Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1]], id = "insulated-bar", line_length = 1.0)
+            connections = [[:core => 1]], id = "insulated-bar")
         problem = LineParametersProblem(system, reference.earth; frequencies = [0.1])
         sample = (; f = 0.1, media = map(layer -> layer.electric, reference.earth.layers),
             Γ = 0.0im, κ = ())
@@ -146,7 +146,7 @@ end
             Solid(:jacket, offset(bundle, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[t.name => k for (k, t) in enumerate(terminals(design))]],
-            id = "screened-cores", line_length = 1.0)
+            id = "screened-cores")
         problem = LineParametersProblem(system, reference.earth; frequencies = [0.1])
         sample = (; f = 0.1, media = map(layer -> layer.electric, reference.earth.layers),
             Γ = 0.0im, κ = ())

@@ -30,7 +30,7 @@ using LineCableModels: resolve
                 Solid(:outer, offset(inner, 3.0e-3),
                     Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3, mu_r))))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [[:core => 1]], id = "layers", line_length = 1.0)
+                connections = [[:core => 1]], id = "layers")
             problem = LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100.0));
                 frequencies = [f])
@@ -453,8 +453,7 @@ using LineCableModels: resolve
         @test [centroid(member) for member in input.members] ≈
               [c * cis(φ) for φ in (0, 2π / 3, 4π / 3)] rtol = 1e-9
         system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
-            connections = [[:a => 1, :b => 2, :c => 3, :neutral => 4]], id = "three_sectors",
-            line_length = 1.0)
+            connections = [[:a => 1, :b => 2, :c => 3, :neutral => 4]], id = "three_sectors")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0, 1.0e4])
@@ -475,7 +474,7 @@ using LineCableModels: resolve
             design = build(CableDesign, "core", core, main, metal,
                 Solid(:jacket, offset(metal, 2.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [[:core => 1, :sheath => 2]], id = "core", line_length = 1.0)
+                connections = [[:core => 1, :sheath => 2]], id = "core")
             return compute(
                 LineParametersProblem(
                     system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
@@ -511,7 +510,7 @@ using LineCableModels: resolve
             design = build(CableDesign, "core", core, main, metal,
                 Solid(:jacket, offset(metal, 3.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [[:core => 1, :sheath => 2]], id = "core", line_length = 1.0)
+                connections = [[:core => 1, :sheath => 2]], id = "core")
             return compute(
                 LineParametersProblem(
                     system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
@@ -537,8 +536,7 @@ using LineCableModels: resolve
         frequencies = [50.0, 1.0e4]
         function inside(design)
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [[:core => 1, :tube => 2, :screen => 3]], id = design.id,
-                line_length = 1.0)
+                connections = [[:core => 1, :tube => 2, :screen => 3]], id = design.id)
             return compute(
                 LineParametersProblem(
                     system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
@@ -717,7 +715,7 @@ using LineCableModels: resolve
         @test [centroid(node) for node in nodes(input)] ≈
               [[d * cis(θ) for θ in θs]; 0] rtol = 1e-12
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1, :screen => 0, :pipe => 0]], id = "pipe", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2, :pipe => 3]], id = "pipe")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0])
@@ -978,13 +976,13 @@ using LineCableModels: resolve
             at = Placement(0.0, -1.0)
             whole = build(CableSystem, [cable], [at];
                 connections = [[name => k for (k, name) in enumerate(names)]],
-                id = "whole", line_length = 1.0)
+                id = "whole")
             apart = build(CableSystem,
                 [build(CableDesign, String(name), member.second)
                  for (name, member) in zip(names, members)],
                 [at * place for (place, member) in members];
                 connections = [[name => k] for (k, name) in enumerate(names)],
-                id = "apart", line_length = 1.0)
+                id = "apart")
             results = map((whole, apart)) do system
                 return compute(
                     LineParametersProblem(
@@ -1066,11 +1064,11 @@ using LineCableModels: resolve
             [build(CableDesign, String(first(member.parts).name), member)
              for (place, member) in members],
             [at * place for (place, member) in members];
-            connections = [[:a => 1], [:b => 2], [:c => 3]], id = "apart", line_length = 1.0)
+            connections = [[:a => 1], [:b => 2], [:c => 3]], id = "apart")
         systems = [apart;
                    [build(CableSystem, [design], [at];
                         connections = [[name => k for (k, name) in enumerate(names)]],
-                        id = design.id, line_length = 1.0)
+                        id = design.id)
                     for (design, names) in (
                        (first(ducts), (:a, :b, :c)), (last(ducts), (:a, :b, :c)),
                        (trunk, (:a, :b, :c, :trunk)), (tube, (:a, :b, :c, :trunk)))]]
@@ -1257,7 +1255,7 @@ using LineCableModels: resolve
             names = Tuple(t.name for t in terminals(design))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[name => k for (k, name) in enumerate(names)]],
-                id = design.id, line_length = 1.0)
+                id = design.id)
             result = compute(
                 LineParametersProblem(
                     system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
@@ -1307,7 +1305,7 @@ using LineCableModels: resolve
             hollow = build(CableDesign, "hollow", bore, core, main, metal,
                 jacket(metal, polymer; t = 2.0e-3))
             system = build(CableSystem, [hollow], [Placement(0.0, -1.0)];
-                connections = [[:core => 1, :sheath => 2]], id = "hollow", line_length = 1.0)
+                connections = [[:core => 1, :sheath => 2]], id = "hollow")
             return compute(
                 LineParametersProblem(
                     system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
@@ -1344,7 +1342,7 @@ using LineCableModels: resolve
                 Solid(:insulation, offset(apart, 5.0e-3), polymer))
             return map(((merged, [:core => 1]), (layers, [:core => 1, :tube => 1]))) do case
                 system = build(CableSystem, [first(case)], [Placement(0.0, -1.0)];
-                    connections = [last(case)], id = first(case).id, line_length = 1.0)
+                    connections = [last(case)], id = first(case).id)
                 return compute(
                     LineParametersProblem(
                         system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));

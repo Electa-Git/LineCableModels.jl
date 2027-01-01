@@ -34,26 +34,27 @@ function compute(::GmshBackend, problem::LineParametersProblem,
         formulation::FEM{<:Modes.Formula}, options::ComputationOptions{GmshBackend})
     mapped = map(x -> Float64(nominal(x)), problem)
     validate(mapped, formulation)
-    validate(domain(mapped, formulation.options), formulation)
+    validate(domain(mapped), formulation)
     model = FieldModel(mapped, formulation)
     media = [formulation.equivalent_earth(mapped.earth, formulation.earth_properties, f)
              for f in mapped.frequencies]
     validate(media, formulation.equivalent_earth, mapped.frequencies)
     C = ComplexF64
     n = length(mapped.system.terminals)
-    reductions = initialize_buffers(Float64, mapped.system, formulation.options)
-    (; bundle, kron) = reductions
-    m = length(kron.kept)
-    b = length(bundle.kron.kept)
+    connection = [row.connection for row in mapped.system.terminals]
+    label = [row.label for row in mapped.system.terminals]
+    reduction = initialize_buffers(Float64, mapped.system)
+    m = length(reduction.bundle.bundles)
     return directory(model, options) do path
-        # The reductions with the arrays of the inversions after them, the modal matrix and
+        # The bundle reduction with the arrays of the inversions after it, the modal matrix and
         # its derivative, and the run directory. `primitives` and `trace` are the primitive
-        # matrices of one run and their copy. `dual` has the reductions of a matrix beside its
-        # derivative, on the rows of both. Its `M` is the block matrix that the reductions
-        # read. `runs` keeps what each run of the modal matrix returned, by its point: the
-        # complex frequency, Γx, and the transverse wavenumbers of the two media.
+        # matrices of one run and their copy. `dual` has the bundle reduction of a matrix beside
+        # its derivative. The rows of the derivative follow those of the matrix and have bundles of
+        # their own. Its `M` is the block matrix that the reduction reads. `runs` keeps what each run
+        # of the modal matrix returned, by its point: the complex frequency, Γx, and the transverse
+        # wavenumbers of the two media.
         buffers = merge(
-            reductions,
+            reduction,
             (
                 M = Matrix{C}(undef, m, m),
                 ∂M = Matrix{C}(undef, m, m),
@@ -62,13 +63,7 @@ function compute(::GmshBackend, problem::LineParametersProblem,
                 trace = (Z = Array{C, 3}(undef, n, n, 1), P = Array{C, 3}(undef, n, n, 1)),
                 dual = (M = zeros(C, 2n, 2n),
                     bundle = BundleReduction{Float64}(
-                        [bundle.bundles; [n .+ rows for rows in bundle.bundles]],
-                        KronReduction{Float64}([bundle.kron.kept; n .+ bundle.kron.kept],
-                            [bundle.kron.eliminated; n .+ bundle.kron.eliminated],
-                            repeat(bundle.kron.terminals, 2))),
-                    kron = KronReduction{Float64}([kron.kept; b .+ kron.kept],
-                        [kron.eliminated; b .+ kron.eliminated],
-                        repeat(kron.terminals, 2))),
+                        [connection; maximum(connection) .+ connection], repeat(label, 2))),
                 directory = path,
                 runs = Dict{NTuple{4, C},
                     @NamedTuple{Z::Array{C, 3}, P::Array{C, 3}, ∂Z::Array{C, 3},
@@ -119,7 +114,7 @@ by the loop, the matrices of its run are reused, and the run is not repeated.
 
 The run returns the primitive matrices ``\\mathbf Z`` and ``\\mathbf P`` of the terminals
 and their derivatives in ``\\Gamma_x^2``. With ``\\mathbf Z_r`` and ``\\mathbf P_r`` their
-bundle and Kron reductions,
+bundle reductions,
 
 ```math
 \\mathbf M = \\mathbf Z_r - \\Gamma_x^2 \\mathbf P_r, \\qquad
@@ -128,17 +123,14 @@ bundle and Kron reductions,
 \\Gamma_x^2 \\frac{\\partial \\mathbf P_r}{\\partial \\Gamma_x^2}\\right).
 ```
 
-The reductions are applied to a matrix and its derivative together. The Kron reduction of
-the block matrix
+The reduction is applied to a matrix and its derivative together. That of the block matrix
 ``\\begin{bmatrix} \\mathbf A & \\partial\\mathbf A \\\\ \\mathbf 0 & \\mathbf A \\end{bmatrix}``
-is the same block matrix of the reduced ``\\mathbf A`` and its derivative. Under the ideal
-transposition, ``\\mathbf P_r`` is the inverse of the transposed ``\\mathbf P_r^{-1}``, as
-in the regular computation.
+is the same block matrix of the reduced ``\\mathbf A`` and its derivative.
 
 # Arguments
 
 - `state`: computation by finite elements. Its buffers have the run directory, the output of
-  each run in `runs`, and in `dual` the reductions of a matrix beside its derivative.
+  each run in `runs`, and in `dual` the bundle reduction of a matrix beside its derivative.
 - `M`: destination of the modal matrix \\[Ω/m\\].
 - `∂M`: destination of the derivative \\[Ω\\].
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
@@ -159,7 +151,7 @@ function modal!(state::Computation{<:FEM, T}, M::AbstractMatrix{Complex{T}},
         ∂M::AbstractMatrix{Complex{T}},
         sample::NamedTuple)::Union{Nothing, AbstractMatrix} where {T <: Real}
     sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
-    (; formulation, buffers, input, options) = state
+    (; buffers, input, options) = state
     s = Complex{T}(im * (2 * π * sample.f))
     (; Γ, κ) = sample
     n = length(state.problem.system.terminals)
@@ -179,7 +171,7 @@ function modal!(state::Computation{<:FEM, T}, M::AbstractMatrix{Complex{T}},
         err isa DomainError || rethrow()
         return nothing
     end
-    (; bundle, kron) = buffers.dual
+    (; bundle) = buffers.dual
     # The block matrix of a matrix A beside its derivative ∂A. Its lower left block is zero
     # from its allocation.
     block = buffers.dual.M
@@ -190,22 +182,15 @@ function modal!(state::Computation{<:FEM, T}, M::AbstractMatrix{Complex{T}},
     A .= view(primitives.Z,:,:,1)
     ∂A .= view(primitives.∂Z,:,:,1)
     block[(n + 1):(2n), (n + 1):(2n)] .= A
-    M_r = evaluate!(kron, evaluate!(bundle, block))
+    M_r = evaluate!(bundle, block)
     M .= view(M_r, 1:m, 1:m)
     ∂M .= view(M_r, 1:m, (m + 1):(2m))
     A .= view(primitives.P,:,:,1)
     ∂A .= view(primitives.∂P,:,:,1)
     block[(n + 1):(2n), (n + 1):(2n)] .= A
-    M_r = evaluate!(kron, evaluate!(bundle, block))
+    M_r = evaluate!(bundle, block)
     P = view(M_r, 1:m, 1:m)
     ∂P = view(M_r, 1:m, (m + 1):(2m))
-    if formulation.options.transposition
-        Y = inv(P)
-        ∂Y = -Y * ∂P * Y
-        map(transposition!, (M, ∂M, Y, ∂Y))
-        P .= inv(Y)
-        ∂P .= -P * ∂Y * P
-    end
     M .= M .- Γ^2 .* P
     ∂M .= (2 * Γ) .* (∂M .- P .- Γ^2 .* ∂P)
     return M

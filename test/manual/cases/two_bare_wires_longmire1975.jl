@@ -19,8 +19,7 @@ description = "Two bare copper wires 1 m deep in an earth of 0.1 Ω·m, " *
 include(joinpath(@__DIR__, "..", "..", "references", "problems.jl"))
 reference = Dict(REFERENCES)["two_bare_wires"]
 
-relations = [relation => CoaxialFormulation(earth_properties = relation, bundle = false,
-                 kron = false, transposition = false)
+relations = [relation => CoaxialFormulation(earth_properties = relation)
              for relation in (:constant, :longmire1975)]
 band = LineCableModels.Engine.domain(last(last(relations)).earth_properties).frequencies
 problem = LineParametersProblem(reference.system, reference.earth;
@@ -37,8 +36,7 @@ open(joinpath(folder, "matrices.csv"), "w") do io
     println(io, "# Conductors in row/column order: ",
         join(("$i = $label" for (i, label) in enumerate(last(first(results)).terminals)), ", "))
     println(io, "# Units: frequency in Hz; Z in ohm/m and Y in S/m, per unit length")
-    println(io, "# Sources: CoaxialFormulation(earth_properties = <source>, ",
-        "bundle = false, kron = false, transposition = false)")
+    println(io, "# Sources: CoaxialFormulation(earth_properties = <source>)")
     println(io, "#          ", length(problem.frequencies), " frequencies")
     println(io, "source,frequency_hz,quantity,row,column,real,imaginary")
     for (relation, result) in results, k in eachindex(result.frequencies),

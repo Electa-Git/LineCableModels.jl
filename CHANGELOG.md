@@ -37,10 +37,10 @@ against the analytical formulas.
 - A problem in `BigFloat` is computed by the coaxial formulation once Arblib is loaded, in the
   precision of `setprecision`. In 0.1.0 it threw a `MethodError`.
 - `ExactPi(line; line_length)` and `NominalPi(line; line_length)` give the exact and the nominal π
-  circuit of a line at each frequency, by the admittances `Yseries` and `Yshunt` in S. The length is
-  that of the line by default. `impedance`, `resistance` and `reactance` return the series elements of the
-  circuit in Ω, and `admittance`, `conductance` and `susceptance` the shunt elements in S. Each has a
-  matrix for the `first` and for the `last` end, as in `impedance(circuit).first[2, 2, :]`.
+  circuit of a line at each frequency, by the admittances `Yseries` and `Yshunt` in S. `impedance`,
+  `resistance` and `reactance` return the series elements of the circuit in Ω, and `admittance`,
+  `conductance` and `susceptance` the shunt elements in S. Each has a matrix for the `first` and for the
+  `last` end, as in `impedance(circuit).first[2, 2, :]`.
 - `ExactPi(route)` and `NominalPi(route)` give the circuit of a route of sections with unlike line
   parameters, lengths and connections. `bothends(line, 12e3, :sheath)` grounds the sheaths at the two
   ends, `singlepoint` at one end, and `crossbonded(line, (500, 500, 500), :sheath)` exchanges them at
@@ -61,8 +61,10 @@ against the analytical formulas.
   `Library.PiLine(circuit; name = :cable, Vbase = 30.0)` the component. `Vbase` is that of
   the buses in kV.
 - The extension that `using PowerImpedance` loads computes a line of a PowerImpedance network at each
-  frequency of the network. `cable(system, earth, formulation)` returns a cable, and
-  `overhead_line(system, earth, formulation)` an overhead line.
+  frequency of the network. `cable(system, earth, formulation, route)` returns a cable, and
+  `overhead_line(system, earth, formulation, route)` an overhead line. The function `route(line)`
+  returns the route of the line, with its length and the grounding of its sheaths and earth wires. The
+  laying can change along the route.
 - The relation `:lossy` of the slot `earth_properties` adds the polarization loss of a soil, given
   by its loss tangent, to its conductivity. The default, `:constant`, leaves the loss out.
 - `meshreport(path)` counts the elements of a mesh that a run of the FEM backend kept, and gives
@@ -125,6 +127,22 @@ against the analytical formulas.
   | `design.terminals` | `terminals(design)`, a vector of `Terminal` |
 
   A row of `system.terminals` contains the cable, the label and the conductor index.
+- `LineParameters` contains all conductors of the cross-section, sheaths and earth wires included, and a
+  bundle is one conductor. The grounding, the transposition and the length are given to the line model:
+
+  | 0.1.0 | 0.2.0 |
+  | --- | --- |
+  | `[:core => 1, :sheath => 0]` | `[:core => 1, :sheath => 2]` and `ExactPi(bothends(line, line_length, :sheath))` |
+  | `CoaxialFormulation(transposition = true)` | `ExactPi(transposed(line, lengths, :phase))` |
+  | `CoaxialFormulation(kron = false)` | the default |
+  | `CoaxialFormulation(bundle = false)` | an index of its own for each conductor |
+  | the keyword `line_length` of `build(CableSystem, ...)` and of `@system` | an argument of the line model |
+
+  A conductor index below 1 throws `DomainError`. In 0.1.0 the voltage of a conductor with the index 0
+  was zero along the whole line, and its impedances per unit length are those of
+  `NominalPi(bothends(line, 1, :sheath))`.
+- `Terminal` throws `ArgumentError` for a name with a colon, as `Symbol("drain:core")`, because the
+  label of a conductor, `cable:1:core`, separates the cable and the name by a colon.
 - An option outside its range throws `DomainError` with the name of the option and its
   range. In 0.1.0 some options threw `ArgumentError`. The exponent of the soil relations
   `:alipio2014` and `:portela1999` lies in [0, 1).
@@ -237,6 +255,9 @@ against the analytical formulas.
   `tag`, `shape` and `material`. In 0.1.0 the tag and the material were those of `region.source`.
 - The type `EquivalentEarthLayer`. The equivalent earth is a `Medium`.
 - The warning of `LineParameters` for a series impedance that is not passive.
+- The field `H` of `PropagationParameters`, the propagation of the currents over the length of the
+  system. The record contains the quantities per unit length, and the roots `Γ` and the vectors `Ti`
+  give `H` for any length.
 - The overrides `ExteriorMeshSizeFactor` and `ThinLayerStrips` of the FEM backend. The first left
   the mesh unchanged, and the second selected a structured mesh of round layers.
 - The values 5 and 7 of the override `MumpsOrdering`. GetDP ended with a memory fault at both.

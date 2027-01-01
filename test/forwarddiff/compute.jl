@@ -17,7 +17,7 @@ function trefoil_problem(p)
         connections = [
             [:core => 1, :sheath => 4], [:core => 2, :sheath => 5], [
                 :core => 3, :sheath => 6]],
-        id = "trefoil", line_length = 1000.0)
+        id = "trefoil")
     return LineParametersProblem(system, homogeneous(electric = (; rho = ρ)); frequencies = [50.0])
 end
 
@@ -31,12 +31,12 @@ function overhead_problem(p)
     phase = build(CableDesign, "phase",
         Terminal(:core, Solid(:core_metal, Circular(rw), aluminium)))
     shield = build(CableDesign, "earth_wire",
-        Terminal(:core, Solid(:core_metal, Circular(re), steel)))
+        Terminal(:shield, Solid(:core_metal, Circular(re), steel)))
     places = [Placement(-4.0, 12.0), Placement(0.0, 12.0), Placement(4.0, 12.0),
         Placement(0.0, 17.0)]
     system = build(CableSystem, [phase, phase, phase, shield], places;
-        connections = [[:core => 1], [:core => 2], [:core => 3], [:core => 0]],
-        id = "line", line_length = 1000.0)
+        connections = [[:core => 1], [:core => 2], [:core => 3], [:shield => 4]],
+        id = "line")
     return LineParametersProblem(system, homogeneous(electric = (; rho = ρ)); frequencies = [50.0])
 end
 
@@ -83,7 +83,7 @@ end
 @testset "the circuit of the sequences has the derivatives of its inputs" begin
     function elements(p)
         line = compute(overhead_problem(p[1:3]), CoaxialFormulation())
-        circuit = fortescue(ExactPi([Section(line, ℓ) for ℓ in (p[4], 5.0e4)]))
+        circuit = fortescue(ExactPi(bothends(line, (p[4], 5.0e4), :shield)))
         return reduce(vcat,
             [M[i, i, :]
              for M in (resistance(circuit).first, reactance(circuit).last,
@@ -140,7 +140,7 @@ function half_round_problem(p)
     design = build(CableDesign, "half_round", room,
         Terminal(:screen, Solid(:screen, offset(room, 1.0e-3), copper)))
     system = build(CableSystem, [design], [Placement(0, -1)];
-        connections = [[:a => 1, :b => 2, :screen => 3]], id = "half_round", line_length = 1.0)
+        connections = [[:a => 1, :b => 2, :screen => 3]], id = "half_round")
     return LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies = [50.0])
 end
 
@@ -169,12 +169,12 @@ end
     problem = trefoil_problem(ForwardDiff.Dual.([10.0e-3, 8.0e-3, 100.0], 1.0))
     formulation = CoaxialFormulation()
     input = coaxial_input(problem)
-    given = @inferred Engine.domain(problem, formulation.options)
+    given = @inferred Engine.domain(problem)
     tubes = @inferred Engine.domain(input, problem)
     presented = merge(given, tubes)
     @test all(eltype(presented[key]) === Float64 for key in keys(presented))
     @test (@inferred LineCableModels.validate(presented, formulation)) === presented
-    JET.@test_opt target_modules=(LineCableModels,) Engine.domain(problem, formulation.options)
+    JET.@test_opt target_modules=(LineCableModels,) Engine.domain(problem)
     JET.@test_opt target_modules=(LineCableModels,) Engine.domain(input, problem)
     JET.@test_opt target_modules=(LineCableModels,) LineCableModels.validate(presented, formulation)
 end
@@ -231,7 +231,7 @@ end
         design = build(CableDesign, "stranded", bundle, pipe,
             Solid(:coating, offset(pipe, 5.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:a => 1, :pipe => 2]], id = "stranded", line_length = 1.0)
+            connections = [[:a => 1, :pipe => 2]], id = "stranded")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0])
@@ -291,7 +291,7 @@ end
         design = build(CableDesign, "core", conductor,
             Solid(:core_insulation, offset(conductor, 3.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1]], id = "core", line_length = 1.0)
+            connections = [[:core => 1]], id = "core")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0, 1.0e3, 1.0e5])

@@ -73,7 +73,7 @@ problem = @parametric begin
         end
         jacket(below, pe; t = jacket_thickness, tag = :jacket_insulation)
     end
-    system = @system "cable_380kv_2000mm2_flatver" line_length = 1000.0 begin # [m]
+    system = @system "cable_380kv_2000mm2_flatver" begin # [m]
         @flat design (0.0, -1.5) n=3 spacing=0.5 angle=-π/2 core=1:3:7 sheath=2:3:8 jacket=3:3:9
     end
     earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0)) # [Ω·m]

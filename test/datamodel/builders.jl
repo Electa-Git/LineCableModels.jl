@@ -410,15 +410,15 @@ using LineCableModels.BaseGeometry: Contour
             end
             insulation(below, polymer; t = 1.0e-3)
         end
-        system = @system "pair" line_length = 1000.0 begin
+        system = @system "pair" begin
             @at wire (0.0, -1.0) core = 1
             @at wire (0.1, -1.0) core = 2
         end
         reference = build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(0.1, -1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "pair", line_length = 1000.0)
-        @test (system.id, system.line_length, system.placements) ==
-              (reference.id, reference.line_length, reference.placements)
+            connections = [[:core => 1], [:core => 2]], id = "pair")
+        @test (system.id, system.placements) ==
+              (reference.id, reference.placements)
         @test regions(system) == regions(reference)
         @test system.terminals == reference.terminals
     end
@@ -576,24 +576,22 @@ using LineCableModels.BaseGeometry: Contour
         s = 2r_ex(boundary(cable))
         plain = build(CableSystem, fill(cable, 3),
             trefoil(cable; spacing = s, at = Placement(0.0, -1.0));
-            connections = [[:core => k, :sheath => 0] for k in 1:3], id = "trefoil",
-            line_length = 1.0)
-        system = @system "trefoil" line_length = 1.0 begin
-            @trefoil cable (0.0, -1.0) spacing=s core=(1, 2, 3) sheath=0
+            connections = [[:core => k, :sheath => 4] for k in 1:3], id = "trefoil")
+        system = @system "trefoil" begin
+            @trefoil cable (0.0, -1.0) spacing=s core=(1, 2, 3) sheath=4
         end
         @test sprint(show, MIME"text/plain"(), system) ==
               sprint(show, MIME"text/plain"(), plain)
-        system = @system "trefoil" line_length = 1.0 begin
-            @trefoil cable (0.0, -1.0) spacing=s core=1:3 sheath=0
+        system = @system "trefoil" begin
+            @trefoil cable (0.0, -1.0) spacing=s core=1:3 sheath=4
         end
         @test sprint(show, MIME"text/plain"(), system) ==
               sprint(show, MIME"text/plain"(), plain)
 
         plain = build(CableSystem, fill(cable, 3),
             flat(cable; n = 3, spacing = 0.5, at = Placement(0.0, -1.0));
-            connections = [[:core => 2k - 1, :sheath => 2k] for k in 1:3], id = "row",
-            line_length = 1000.0)
-        system = @system "row" line_length = 1000.0 begin
+            connections = [[:core => 2k - 1, :sheath => 2k] for k in 1:3], id = "row")
+        system = @system "row" begin
             @flat cable (0.0, -1.0) n=3 spacing=0.5 core=(1, 3, 5) sheath=(2, 4, 6)
         end
         @test sprint(show, MIME"text/plain"(), system) ==
@@ -602,11 +600,10 @@ using LineCableModels.BaseGeometry: Contour
         plain = build(CableSystem, fill(cable, 6),
             vcat(trefoil(cable; spacing = s, at = Placement(-1.0, -1.0)),
                 trefoil(cable; spacing = s, at = Placement(1.0, -1.0)));
-            connections = [[:core => k, :sheath => 0] for k in 1:6], id = "two",
-            line_length = 1000.0)
-        system = @system "two" line_length = 1000.0 begin
-            @trefoil cable (-1.0, -1.0) spacing=s core=(1, 2, 3) sheath=0
-            @trefoil cable (1.0, -1.0) spacing=s core=(4, 5, 6) sheath=0
+            connections = [[:core => k, :sheath => k <= 3 ? 7 : 8] for k in 1:6], id = "two")
+        system = @system "two" begin
+            @trefoil cable (-1.0, -1.0) spacing=s core=(1, 2, 3) sheath=7
+            @trefoil cable (1.0, -1.0) spacing=s core=(4, 5, 6) sheath=8
         end
         @test sprint(show, MIME"text/plain"(), system) ==
               sprint(show, MIME"text/plain"(), plain)
@@ -614,12 +611,12 @@ using LineCableModels.BaseGeometry: Contour
         # An @at line beside a formation line, and the @system of its own docstring.
         plain = build(CableSystem, fill(cable, 4),
             vcat(Placement(0.0, -2.0), trefoil(cable; spacing = s, at = Placement(0.0, -1.0)));
-            connections = [[[:core => 4, :sheath => 0]];
-                           [[:core => k, :sheath => 0] for k in 1:3]],
-            id = "mixed", line_length = 1000.0)
-        system = @system "mixed" line_length = 1000.0 begin
-            @at cable (0.0, -2.0) core=4 sheath=0
-            @trefoil cable (0.0, -1.0) spacing=s core=(1, 2, 3) sheath=0
+            connections = [[[:core => 4, :sheath => 5]];
+                           [[:core => k, :sheath => 6] for k in 1:3]],
+            id = "mixed")
+        system = @system "mixed" begin
+            @at cable (0.0, -2.0) core=4 sheath=5
+            @trefoil cable (0.0, -1.0) spacing=s core=(1, 2, 3) sheath=6
         end
         @test sprint(show, MIME"text/plain"(), system) ==
               sprint(show, MIME"text/plain"(), plain)
@@ -628,16 +625,16 @@ using LineCableModels.BaseGeometry: Contour
                 core(copper; r = 4.0e-3)
             end
         end
-        pair = @system "pair" line_length = 1000.0 begin
+        pair = @system "pair" begin
             @at wire (0.0, -1.0) core = 1
             @at wire (0.1, -1.0) core = 2
         end
         @test [row.connection for row in pair.terminals] == [1, 2]
-        circuit = @system "circuit" line_length = 1000.0 begin
+        circuit = @system "circuit" begin
             @trefoil wire (0.0, -1.0) spacing=0.1 core=(1, 2, 3)
         end
         @test [row.connection for row in circuit.terminals] == [1, 2, 3]
-        pair = @system "pair" line_length = 1000.0 begin
+        pair = @system "pair" begin
             @flat wire (0.0, -1.0) n=2 spacing=0.1 core=(1, 2)
         end
         @test [row.connection for row in pair.terminals] == [1, 2]

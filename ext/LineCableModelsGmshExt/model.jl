@@ -127,7 +127,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
                 for i in eachindex(at) for j in 1:(i - 1)); init = 1.0))
         o = sum(p.x for p in at) / length(at)
         placed = s == 1 ? system :
-                 typeof(system)(system.id, system.line_length, system.designs,
+                 typeof(system)(system.id, system.designs,
             [typeof(p)(o + s * (p.x - o), s * p.y, p.φ) for p in at], system.terminals)
         listed = regions(placed)
         sources = [region.material for region in listed]

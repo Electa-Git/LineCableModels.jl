@@ -14,7 +14,7 @@ its two ends. The available formulas are listed by
 family in the [Formulation index](@ref).
 
 - [Matrix formulation](matrix.md): transmission-line equations, block assembly of the
-  conductor matrices, reductions and frequency scan.
+  conductor matrices, bundle reduction and frequency scan.
 - [Conductors](conductors.md): internal impedance of a tubular conductor and resistivity at the
   operating temperature.
 - [Dielectrics](dielectrics.md): magnetic series term of a dielectric interval and admittivity

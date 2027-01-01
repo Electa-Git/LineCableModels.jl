@@ -57,13 +57,12 @@ end
 sections(line::LineParameters, lengths) = vec([Section(line, ℓ) for ℓ in lengths])
 
 # The rows of a terminal, in the order of the cables. The label of a bundle joins those of its
-# conductors by `+`.
+# conductors, each `cable:<number>:<name>`, by `+`. A name can contain a `+`, as `pole+`, but no colon.
 function conductors(line::LineParameters, name::Symbol)
-    rows = findall(label -> any(endswith(":$name"), eachsplit(label, "+")), line.terminals)
+    rows = findall(label -> any(endswith(":$name"), eachsplit(label, "+cable:")), line.terminals)
     isempty(rows) && throw(ArgumentError(
         "no conductor of the line is a terminal :$name. Its conductors are " *
-        "$(join(line.terminals, ", ")). A terminal on connection index 0 is eliminated by " *
-        "`compute`: connect it to an index of its own"))
+        "$(join(line.terminals, ", "))"))
     return rows
 end
 

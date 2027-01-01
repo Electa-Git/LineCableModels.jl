@@ -67,7 +67,7 @@ problem = @parametric begin
         end
         jacket(below, pe; t = jacket_thickness, tag = :jacket_insulation)
     end
-    system = @system "cable_640kv_2000mm2_bipole" line_length = 1000.0 begin # [m]
+    system = @system "cable_640kv_2000mm2_bipole" begin # [m]
         @at design (-0.5, -1.0) core=1 sheath=2 jacket=3 # [m]
         @at design (0.5, -1.0) core=4 sheath=5 jacket=6
     end

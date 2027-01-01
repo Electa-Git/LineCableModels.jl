@@ -47,14 +47,14 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         end
     end
 
-    # The circuit is computed by a series and cascades. For a transposed line, that of each
+    # The circuit is computed by a series and cascades. For two equal wires, that of each
     # sequence is given by hyperbolic functions.
     @testset "the circuits in BigFloat" begin
         (; system) = Dict(REFERENCES)["overhead_bare_wires"]
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = big(100.0))); frequencies = [
                 50.0, 1.6e5])
-        line = compute(problem, CoaxialFormulation(transposition = true))
+        line = compute(problem, CoaxialFormulation())
         circuit = fortescue(ExactPi([Section(line, ℓ) for ℓ in (4.0e4, 6.0e4)]))
         @test circuit isa ExactPi{BigFloat}
         for (row, side) in ((1, 1), (2, -1))
@@ -76,7 +76,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         copper(rho) = Material(:conductor; electric = (; rho, alpha = 0.00393))
         function impedances(cable, connection)
             system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
-                connections = [connection], id = "cable", line_length = 1.0)
+                connections = [connection], id = "cable")
             problem = LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100.0)); frequencies = [
                     50.0, 1.0e5])
@@ -112,7 +112,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
             return build(CableDesign, "pipe", bundle,
                 Terminal(:pipe, sheath(bundle, copper(1.7241e-8); t = 3.0e-3)))
         end
-        @test agree(pipe, [:a => 1, :b => 2, :c => 3, :pipe => 0], 1.0e-13)
+        @test agree(pipe, [:a => 1, :b => 2, :c => 3, :pipe => 4], 1.0e-13)
 
         # A sheath given by its radii, whose bore is the outer radius of the insulation in decimals.
         function radii(rho)
@@ -122,7 +122,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
                 Terminal(:sheath,
                     Solid(:sheath, Tubular(11.1e-3, 11.3e-3), copper(1.7241e-8))))
         end
-        @test agree(radii, [:core => 1, :sheath => 0], 1.0e-13)
+        @test agree(radii, [:core => 1, :sheath => 2], 1.0e-13)
 
         # Seven wires pressed into a circle.
         pressed(rho) = strand(rho; boundary = 4.2e-3, packing = PowerDiagram())
@@ -174,16 +174,16 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         screen = Terminal(:screen, sheath(polymer, copper; t = big"1.0e-3", tag = :tube))
         cable = build(CableDesign, "cable", core, polymer, screen)
         system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :screen => 0]], id = "cable", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2]], id = "cable")
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies = [f])
         C = 2big(π) * LineCableModels.ε₀ * big(2.3) / log(big"1.5")
-        @test only(compute(problem, CoaxialFormulation()).Y) ≈ im * ω * C rtol = rtol
+        @test compute(problem, CoaxialFormulation()).Y[1, 1, 1] ≈ im * ω * C rtol = rtol
 
         # Two wires 1 m apart and 1 m above the ground, with the complex depth of Gary.
         wire = build(CableDesign, "wire", core)
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "wires", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "wires")
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies = [f])
         Z = compute(problem, CoaxialFormulation(earth_impedance = :gary1976)).Z
         p = sqrt(100 / (im * ω * LineCableModels.μ₀))
@@ -194,7 +194,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         for (id, y₁, y₂) in ((:wedepohl1973, -1.0, -1.0), (:lucca1994, 1.0, -1.0))
             system = build(
                 CableSystem, [wire, wire], [Placement(0.0, y₁), Placement(1.0, y₂)];
-                connections = [[:core => 1], [:core => 2]], id = "wires", line_length = 1.0)
+                connections = [[:core => 1], [:core => 2]], id = "wires")
             problem = LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100.0)); frequencies = [f])
             formula = id == :lucca1994 ? (@mixed :lucca1994) : id

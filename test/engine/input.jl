@@ -1,13 +1,11 @@
 @testset "Engine numerical input" begin
     (; initialize_buffers) = LineCableModels.Engine
-    FormulationOptions = LineCableModels.FormulationOptions
     copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
     polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
     semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
     steel = Material(:conductor;
         electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
     air = Material(:insulator; electric = (; rho = Inf))
-    options = FormulationOptions(CoaxialFormulation)
 
     @testset "the wires of the references" begin
         metal = Terminal(:core, Solid(:core_metal, Circular(0.0425), copper))
@@ -19,11 +17,11 @@
                 0.0435))
             system = build(CableSystem, [design, design],
                 [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-                connections = [[:core => 1], [:core => 2]], id = design.id, line_length = 1.0)
+                connections = [[:core => 1], [:core => 2]], id = design.id)
             problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); frequencies = [50.0])
             (; data, cables, cable) = coaxial_input(problem)
-            (; bundle, kron) = initialize_buffers(Float64, system, options)
-            @test cable == [1, 2] && kron.terminals == ["cable:1:core", "cable:2:core"]
+            (; bundle) = initialize_buffers(Float64, system)
+            @test cable == [1, 2] && bundle.terminals == ["cable:1:core", "cable:2:core"]
             @test getproperty.(conductors(data), :r_in) == [0.0, 0.0] &&
                   getproperty.(conductors(data), :r_ex) == [0.0425, 0.0425]
             @test [row.material.electric.ρ for row in conductors(data)] ≈
@@ -33,8 +31,8 @@
             @test getproperty.(cables, :x) == [0.0, 1.0] &&
                   getproperty.(cables, :y) == [-1.0, -1.0]
             @test length.(data.members) == [1, 1]
-            @test bundle.bundles == [[1], [2]] && kron.kept == [1, 2]
-            @test isempty(bundle.kron.eliminated) && isempty(kron.eliminated)
+            @test bundle.bundles == [[1], [2]] && bundle.kron.kept == [1, 2]
+            @test isempty(bundle.kron.eliminated)
         end
     end
 
@@ -70,13 +68,12 @@
                 semicon_outer, sheath, bedding, armour,
                 Solid(:armour_jacket, offset(armour, 4.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [[:core => 1, :sheath => 2, :armour => 3]], id = "coaxial",
-                line_length = 1.0)
+                connections = [[:core => 1, :sheath => 2, :armour => 3]], id = "coaxial")
             problem = LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100, eps_r = 10));
                 frequencies = [50.0])
             (; data, cables, cable) = coaxial_input(problem)
-            (; bundle, kron) = initialize_buffers(Float64, system, options)
+            (; bundle) = initialize_buffers(Float64, system)
             @test getproperty.(conductors(data), :r_in) ≈ [0.0, 20.5e-3, 24.5e-3]
             @test getproperty.(conductors(data), :r_ex) ≈ [10.5e-3, 21.5e-3, 28.5e-3]
             values = [(row.material.electric.ρ, row.material.electric.μᵣ)
@@ -112,8 +109,8 @@
             @test only(cables).x == 0.0 && only(cables).y == -1.0
             @test only(cables).radius == far(boundary(design)) &&
                   length(only(data.members)) == 3
-            @test bundle.kron.kept == kron.kept == [1, 2, 3]
-            @test kron.terminals == ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
+            @test bundle.kron.kept == [1, 2, 3]
+            @test bundle.terminals == ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
         end
     end
 
@@ -128,7 +125,7 @@
         design = build(CableDesign, "insulated_sector", core, main,
             Solid(:jacket, offset(main, 3.0e-3), pvc))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1]], id = "one_insulated_sector", line_length = 1.0)
+            connections = [[:core => 1]], id = "one_insulated_sector")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100, eps_r = 10));
             frequencies = 10.0 .^ range(-1, 7; length = 101))
@@ -137,7 +134,7 @@
         @test radius < far(boundary(design))
     end
 
-    @testset "the rows of the reductions" begin
+    @testset "the conductors of each cable" begin
         core = Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper))
         main = Solid(:core_insulation, offset(core, 10.0e-3), polymer)
         sheath = Terminal(:sheath, Solid(:sheath_copper, offset(main, 1.0e-3), copper))
@@ -145,37 +142,13 @@
         design = build(CableDesign, "three_tubes", core, main, sheath, bedding,
             Terminal(:armour, Solid(:armour_steel, offset(bedding, 4.0e-3), steel)))
         earth = homogeneous(electric = (; rho = 100, eps_r = 10))
-        bonded = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :sheath => 0, :armour => 1]], id = "bonded",
-            line_length = 1.0)
-        problem = LineParametersProblem(bonded, earth; frequencies = [50.0])
-        joined = "cable:1:core+cable:1:armour"
-        # `merged` and `grounded` are the conductors that each reduction eliminates.
-        for (selected, bundles, merged, grounded, kept, terminals) in (
-            ((bundle = true, kron = true), [[1, 3], [2]], [3], [2], [1], [joined]),
-            ((bundle = true, kron = false), [[1, 3], [2]], [3], Int[], [1, 2],
-                [joined, "cable:1:sheath"]),
-            ((bundle = false, kron = true), [[1], [3], [2]], Int[], [2], [1, 3],
-                ["cable:1:core", "cable:1:armour"]),
-            ((bundle = false, kron = false), [[1], [3], [2]], Int[], Int[], [1, 3, 2],
-                ["cable:1:core", "cable:1:armour", "cable:1:sheath"]))
-            choice = FormulationOptions(CoaxialFormulation; selected...)
-            (; bundle, kron) = initialize_buffers(Float64, bonded, choice)
-            @test bundle.bundles == bundles && bundle.kron.eliminated == merged
-            @test bundle.kron.kept[kron.eliminated] == grounded
-            @test bundle.kron.kept[kron.kept] == kept && kron.terminals == terminals
-        end
         two = build(
             CableSystem, [design, design], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [
-                [:core => 1, :sheath => 0, :armour => 0], [
-                    :core => 2, :sheath => 0, :armour => 0]],
-            id = "two_cables", line_length = 1.0)
+            connections = [[:core => 4, :sheath => 3, :armour => 3],
+                [:core => 1, :sheath => 2, :armour => 2]],
+            id = "two_cables")
         problem = LineParametersProblem(two, earth; frequencies = [50.0])
         (; data) = coaxial_input(problem)
-        (; bundle, kron) = initialize_buffers(Float64, two, options)
-        @test bundle.kron.kept[kron.kept] == [1, 4]
-        @test kron.terminals == ["cable:1:core", "cable:2:core"]
         @test [indexin(conductors(cable), annuli(cable)) for cable in data.members] ==
               [[1, 3, 5], [1, 3, 5]]
     end

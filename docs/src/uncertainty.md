@@ -106,7 +106,7 @@ Build the system of two wires and compute its line parameters:
 
 ```@example uncertainty
 system = build(CableSystem, [design, design], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-    connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires", line_length = 1.0)
+    connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires")
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); # [Ω·m]
     frequencies)

@@ -73,7 +73,7 @@ problem = @parametric begin
         end
         jacket(below, pe; t = jacket_thickness, tag = :jacket_insulation)
     end
-    system = @system "cable_132kv_630mm2_flathor" line_length = 1000.0 begin # [m]
+    system = @system "cable_132kv_630mm2_flathor" begin # [m]
         @flat design (0.0, -1.0) n=3 spacing=0.5 core=1:3:7 sheath=2:3:8 jacket=3:3:9
     end
     earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0)) # [Ω·m]

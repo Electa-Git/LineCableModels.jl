@@ -9,7 +9,7 @@
             end
             insulation(below, xlpe; t)
         end
-        system = @system "pair" line_length = 1000.0 begin
+        system = @system "pair" begin
             @at cable (-0.25, -1.0) core = 1
             @at cable (0.25, -1.0) core = 2
         end
@@ -60,9 +60,10 @@
     @testset "several formulations" begin
         formulas = @formulation begin
             earth_impedance in (:martins2026, :saad1996)
-            transposition = true
+            insulation_admittance = :lossy
         end
-        selected(earth_impedance) = CoaxialFormulation(; earth_impedance, transposition = true)
+        selected(earth_impedance) = CoaxialFormulation(;
+            earth_impedance, insulation_admittance = :lossy)
         results = compute((@parametric case(rho in [10.0, 100.0, 1000.0])), formulas)
         @test size(results) == (3, 2)
         @test results.formulas ==

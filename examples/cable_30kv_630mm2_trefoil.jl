@@ -6,14 +6,15 @@ harmonics of 50 Hz up to the 50th, at 2500 Hz. Each cable has an aluminum core o
 and an XLPE insulation 8 mm thick between two semiconducting screens. A copper screen under
 a polyethylene jacket covers the insulation. The cables touch each other in a trefoil
 formation, with the lower two at 1 m depth. The copper screens connect to the earth at both
-ends of the line, and the line has an ideal transposition of its phases.
+ends of the line.
 
 This example covers:
 
 1. Building the cable design with the [`@design`](@ref) and [`@terminal`](@ref) blocks.
 2. Placing three cables in a trefoil formation with [`trefoil`](@ref).
-3. Eliminating the grounded screens and transposing the phases in the formulation.
-4. Computing the positive-sequence parameters at the harmonic frequencies.
+3. Computing the line parameters of the cores and the screens.
+4. Grounding the screens in the π circuit of the line with [`bothends`](@ref).
+5. Obtaining the positive-sequence parameters with [`fortescue`](@ref).
 =#
 
 # Load the package:
@@ -77,18 +78,14 @@ placements = trefoil(design; spacing, at = Placement(0.0, -1.0 + spacing / (2sqr
 #=
 ## Cable system and problem definition
 
-The connections assign the conductor indices 1, 2 and 3 to the cores and the index zero to
-the screens. With the index zero, a conductor stays at the potential of the earth along the
-whole line, as a screen grounded at both ends does. The formulation eliminates these conductors
-from the matrices by Kron reduction, and the currents induced in the screens remain in the
-impedance of the cores. The line parameters are per unit length, so the line length does not
-change them.
+The connections assign the conductor indices 1, 2 and 3 to the cores and 4, 5 and 6 to the
+screens, so that the line has six conductors. The system describes the cross-section of the line. Its
+length and the grounding of its screens are given later, to the π circuit.
 =#
 
-# Cores as conductors 1 to 3, screens grounded:
+# Cores as conductors 1 to 3, screens as conductors 4 to 6:
 system = build(CableSystem, fill(design, 3), placements;
-    connections = [[:core => k, :sheath => 0] for k in 1:3], id = "cable_30kv_630mm2_trefoil",
-    line_length = 1.0) # [m]
+    connections = [[:core => k, :sheath => k + 3] for k in 1:3], id = "cable_30kv_630mm2_trefoil")
 
 # Homogeneous earth and the harmonics of 50 Hz up to the 50th:
 earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0)) # [Ω·m]
@@ -97,22 +94,36 @@ problem = LineParametersProblem(system, earth; temperature = 20.0, frequencies) 
 length(problem.frequencies)
 
 #=
-## Positive-sequence parameters
+## Line parameters
 
-With `transposition = true`, the [`CoaxialFormulation`](@ref) applies the ideal cyclic
-transposition of the three phases. Each matrix of the result then has one value ``z_s`` on
-its diagonal and one value ``z_m`` off it, and the positive-sequence impedance is
-``z_1 = z_s - z_m``. The positive-sequence admittance ``y_1 = y_s - y_m`` follows in the same
-way from the admittance matrix.
+The matrices `Z` and `Y` of the result have one row for each core and each screen, in the order
+in which the connections name them.
 =#
 
 # Compute the line parameters and inspect the row labels:
-result = compute(problem, CoaxialFormulation(transposition = true))
+result = compute(problem, CoaxialFormulation())
 result.terminals
 
+#=
+## Positive-sequence parameters
+
+The call `bothends(result, 1, :sheath)` returns one metre of the line with its screens grounded at
+both ends, and [`NominalPi`](@ref) its π circuit. The currents induced in the screens change
+the impedance between the two ends of the cores. Over one metre, the elements of the circuit are
+the parameters per unit length, with one half of the shunt admittance at each end.
+
+The function [`fortescue`](@ref) transforms the circuit to symmetrical components. The second
+row is the positive sequence. Its impedance ``z_1`` and its admittance ``y_1`` are also those of the
+line with an ideal transposition of its phases.
+=#
+
+# One metre of the line with grounded screens, in symmetrical components:
+sequences = fortescue(NominalPi(bothends(result, 1, :sheath)))
+sequences.terminals
+
 # Positive-sequence impedance and admittance at every frequency:
-z1 = result.Z[1, 1, :] .- result.Z[1, 2, :] # [Ω/m]
-y1 = result.Y[1, 1, :] .- result.Y[1, 2, :] # [S/m]
+z1 = impedance(sequences).first[2, 2, :] # [Ω/m]
+y1 = sum(admittance(sequences))[2, 2, :] # [S/m]
 
 # Resistance, inductance and capacitance at 50 Hz:
 ω = 2π * result.frequencies[1] # [rad/s]
@@ -138,8 +149,7 @@ depth is small against its radius.
 This example has demonstrated how to:
 
 1. Place three cables in a trefoil formation.
-2. Remove the grounded screens with the connection index zero.
-3. Apply the ideal transposition in the formulation and get the positive-sequence
-   parameters.
-4. Compute the line parameters at the harmonics of the power frequency.
+2. Compute the line parameters at the harmonics of the power frequency.
+3. Ground the screens in the π circuit of the line.
+4. Get the positive-sequence parameters from the symmetrical components of the circuit.
 =#

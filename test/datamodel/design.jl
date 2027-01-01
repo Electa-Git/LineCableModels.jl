@@ -127,6 +127,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
     @testset "a terminal holds no terminal, and one name for two parts is two rows" begin
         wire = Solid(:core_metal, Circular(1.0e-3), copper)
         tube = Solid(:core_tube, offset(wire, 1.0e-3), copper)
+        @test_throws "contains a colon" Terminal(Symbol("drain:core"), wire)
         @test_throws "the terminal :phase contains the terminal :inner" Terminal(:phase,
             Group(Terminal(:inner, wire), Terminal(:outer, tube)))
         # The layers of one conductor are the group of one terminal.
@@ -408,7 +409,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         problem = LineParametersProblem(
             build(CableSystem, [design, design],
                 [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-                connections = [[:core => 1], [:core => 2]], id = "mixed", line_length = 1.0),
+                connections = [[:core => 1], [:core => 2]], id = "mixed"),
             homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         result = compute(problem, CoaxialFormulation())
         @test result isa LineParameters
@@ -486,7 +487,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             Solid(:jacket, offset(filler, 5.0e-3), polymer))) isa CableDesign{Float64}
         @test (@inferred CableData(design)) isa CableData{Float64}
         system = @inferred build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1]], id = "known", line_length = 1.0)
+            connections = [[:core => 1]], id = "known")
         @test system isa CableSystem{Float64}
         problem = @inferred LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0)); frequencies = [50.0])
@@ -784,7 +785,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             Terminal(:wire, Solid(:wire, Circular(2.0e-3), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:wire => 1], [:wire => 2]], id = "pair", line_length = 1.0)
+            connections = [[:wire => 1], [:wire => 2]], id = "pair")
         outline = SectorShaped(
             0, 10.0e-3, 2π / 3, 2.0e-3 / sqrt(3), 1.5e-3, Placement(0, 0))
         things = (Placement(1.0, 2.0, 0.5), copper, LayRatio(12), Pitch(0.4),

@@ -102,8 +102,6 @@ end
             Engine.EarthReturn.Formula(Val(:martins2026)), Engine.Shunt.Formula(Val(:series)),
             Engine.Resistivity.Formula(Val(:linear)),
             Engine.EarthProperties.Formula(Val(:constant)))
-        @test (formulation.options.bundle, formulation.options.kron,
-            formulation.options.transposition) === (true, true, false)
         @test formulation.earth_impedance.air.options.Γ === ()
         # A formula of one identifier in both earth slots is one formula.
         section = (integral = (rtol = 1e-10,),)
@@ -120,7 +118,7 @@ end
             formulation.earth_impedance,
             (air = other, earth = other, mixed = other), formulation.shunt,
             formulation.resistivity, formulation.earth_properties, formulation.equivalent_earth,
-            formulation.modes, formulation.options)
+            formulation.modes)
         @test_throws "two different :martins2026 formulas" CoaxialFormulation(;
             earth_impedance = :martins2026 => section)
         @test_throws DomainError CoaxialFormulation(; earth_impedance = :declared)
@@ -202,7 +200,7 @@ end
         @test_throws MethodError Engine.initialize_buffers(FEM(), nothing, (;))
         # The formulation has no wavenumber of its own, and neither has a formula that reads
         # none.
-        @test_throws "unknown options (:Γ,)" CoaxialFormulation(; Γ = 1.0e-3im)
+        @test_throws MethodError CoaxialFormulation(; Γ = 1.0e-3im)
         @test_throws "unknown options (:Γ,)" CoaxialFormulation(;
             earth_admittance = :ideal => (Γ = 1.0e-3im,))
         # The earth formulas of one formulation prescribe the same wavenumber.
@@ -307,9 +305,10 @@ end
         @test (@formulation begin
             earth_impedance = @air :gary1976 @earth :saad1996 @mixed :lucca1994
             earth_admittance = :ideal
-            transposition = true
+            insulation_admittance = :lossy
         end) === CoaxialFormulation(;
-            earth_impedance = selection, earth_admittance = :ideal, transposition = true)
+            earth_impedance = selection, earth_admittance = :ideal,
+            insulation_admittance = :lossy)
         @test (@formulation begin
             earth_impedance = @mixed :lucca1994 @air :gary1976 @earth :saad1996
         end) === CoaxialFormulation(; earth_impedance = selection)
@@ -332,7 +331,7 @@ end
         end) === FEM(; earth_properties = :alipio2014, Γ = 1e-3im)
         @test (@formulation begin end) === CoaxialFormulation()
 
-        @test_throws "unknown options (:pipe,)" @formulation begin
+        @test_throws MethodError @formulation begin
             pipe = :none
         end
         @test_throws "unknown options (:earth_impedance,)" @formulation FEM begin
@@ -341,10 +340,10 @@ end
         @test (@formulation begin
             earth_impedance = @air :gary1976 @earth :saad1996 @mixed :lucca1994
             earth_admittance = :ideal
-            transposition = true
+            insulation_admittance = :lossy
         end) === CoaxialFormulation(;
             earth_impedance = (air = :gary1976, earth = :saad1996, mixed = :lucca1994),
-            earth_admittance = :ideal, transposition = true)
+            earth_admittance = :ideal, insulation_admittance = :lossy)
         @test_throws "the earth slots hold two different :martins2026 formulas" @formulation begin
             earth_impedance = @air :martins2026 => section
         end
@@ -362,7 +361,7 @@ end
             Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper)), screen,
             Solid(:insulation, offset(screen, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :screen => 2]], id = "contact", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2]], id = "contact")
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         @test_throws ArgumentError compute(problem, CoaxialFormulation())
         @test_throws "the terminals :core and :screen are in contact with no dielectric between them" compute(
@@ -379,7 +378,7 @@ end
             Solid(:core_insulation, Tubular(10.0e-3, 10.0e-3 + 1.0e-6), polymer),
             screen, Solid(:insulation, offset(screen, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :screen => 2]], id = "gap", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2]], id = "gap")
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         result = compute(problem, CoaxialFormulation())
         @test all(isfinite, result.Z)
@@ -392,7 +391,7 @@ end
             Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "two_wires")
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         @test_throws "using Gmsh, GetDP_jll" compute(problem, FEM())
     end

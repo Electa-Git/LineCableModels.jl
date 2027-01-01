@@ -65,7 +65,7 @@ using LineCableModels.DataModel: SectorShaped
                 Terminal(:core, Solid(:core_metal, shape, copper)),
                 Solid(:ins, offset(shape, 8e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [[:core => 1]], id = "solid_tube", line_length = 1000.0)
+                connections = [[:core => 1]], id = "solid_tube")
             return compute(
                 LineParametersProblem(system, homogeneous(electric = (; rho = 100.0));
                     frequencies = [50.0]), CoaxialFormulation())
@@ -96,7 +96,7 @@ using LineCableModels.DataModel: SectorShaped
                     Terminal(:core, Solid(:core_metal, metal, copper)),
                     Solid(:ins, offset(metal, 8e-3), polymer))
                 system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                    connections = [[:core => 1]], id = "solid_core", line_length = 1000.0)
+                    connections = [[:core => 1]], id = "solid_core")
                 return compute(
                     LineParametersProblem(system, homogeneous(electric = (; rho = 100.0));
                         frequencies = [50.0]),

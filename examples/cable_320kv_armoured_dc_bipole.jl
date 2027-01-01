@@ -142,11 +142,11 @@ connected to conductors `3i − 2`, `3i − 1` and `3i`, respectively.
 earth = homogeneous(electric = (; rho = 1_000.0, eps_r = 10.0)) # [Ω·m]
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 
-# Cable positions and cable system for a line 150 km long:
+# Cable positions and cable system:
 placements = [Placement(-0.5, -1.0), Placement(0.5, -1.0)] # [m]
 system = build(CableSystem, [design, design], placements;
     connections = [[:core => 3i - 2, :sheath => 3i - 1, :armor => 3i] for i in 1:2],
-    id = "cable_320kv_armoured_dc_bipole", line_length = 150_000.0) # [m]
+    id = "cable_320kv_armoured_dc_bipole")
 
 # Line parameters problem at 70 °C:
 problem = LineParametersProblem(system, earth; temperature = 70.0, frequencies) # [°C]
@@ -158,9 +158,9 @@ result.terminals
 #=
 ## Line parameters at power frequency
 
-Since no two terminals share an index and no terminal has the index zero, the bundle and
-Kron reductions leave the six conductors unchanged. The matrices at the frequency closest to
-50 Hz are presented below, with `Z` in Ω/km and `Y` in µS/km, rounded.
+No two terminals share an index, and each of the six conductors has a row in the matrices. The
+matrices at the frequency closest to 50 Hz are presented below, with `Z` in Ω/km and `Y` in
+µS/km, rounded.
 =#
 
 # Frequency closest to 50 Hz:
@@ -183,14 +183,14 @@ round.(imag(result.Y[:, :, k]) .* 1e9; digits = 1) # [µS/km]
 ## Bonded sheath and armor
 
 Terminals that share a conductor index are bonded: they have the same voltage and their
-currents add. With the default option `bundle = true`, the computation merges the
-bonded terminals into one conductor, labeled with the names of both terminals.
+currents add. The computation reduces them to one conductor, labeled with the names of
+both terminals.
 =#
 
 # Cable system with the sheath and armor of each cable bonded:
 bundled = build(CableSystem, [design, design], placements;
     connections = [[:core => 2i - 1, :sheath => 2i, :armor => 2i] for i in 1:2],
-    id = "cable_320kv_bundled_screens", line_length = 150_000.0) # [m]
+    id = "cable_320kv_bundled_screens")
 bundled_problem = LineParametersProblem(bundled, earth; temperature = 70.0, frequencies)
 
 # Compute the line parameters and inspect the row labels:
@@ -205,7 +205,7 @@ round.(real(bundled_result.Z[:, :, k]) .* 1e3; digits = 4) # [Ω/km]
 
 The computation of the [`LCMBackend`](@ref LineCableModels.LCMBackend) accepts the option
 `trace`. With `trace = true`, the result retains six matrices at each frequency. `Z` in Ω/m
-and `P` in m/F are those of all conductors, before the bundle and Kron reductions. They are
+and `P` in m/F are those of all conductors, before the bundle reduction. They are
 assembled from the other four:
 
 - `Zin`, the series impedance in Ω/m inside each cable, from its conductors to its outer

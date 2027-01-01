@@ -31,7 +31,8 @@ the variants below, and the FEM rows of `two_bare_wires/xue2021.csv`, are those 
 
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
 `:schelkunoff1934` and `:series`. The FEM rows come from the formulation of
-the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`.
+the FEM test of the suite, `FEM()`, with an index for each conductor. Their files have the name that this
+formulation had before, `FEM(; bundle = false, kron = false, transposition = false)`.
 
 The build of record is `GetDP_jll` 3.5.2, GetDP's release candidate `getdp_4_0_0_rc2` at its commit
 `c6c73876` with its commit `cba70083`, and Gmsh 4.15.2 on x86_64 Linux. Another build meshes the same
@@ -230,14 +231,15 @@ within the FEM accuracy level of 1 %.
 The files `<case>/problem.jl` declare seven more cable systems, and the scripts in `test/manual/cases/` compute them.
 Each script writes a `matrices.csv` in the columns above, under `.linecablemodels/cases/<case>/<yyyymmdd-HHMMSS>/` in
 the current directory, and prints the deviations from the coaxial formulation. The files `<case>/matrices.csv` hold
-those rows. Six of them come from `FEM(bundle = false, kron = false, transposition = false)` at 11 of the 101
-frequencies, where each conductor of a cable is a terminal of its own.
+those rows. Six of them come from `FEM()` at 11 of the 101 frequencies, where each conductor of a cable has an index
+of its own.
 
 The `fem` rows of `cable_220kv_milliken_1x2500_252_trefoil` stop at the ninth of the 11 frequencies, 251 kHz. The solution
 on the mesh of its 1098 pressed wires takes 30 GB there. On the coarser mesh of `a440c6f04` it took 41 GB at 1.58 MHz.
 
 The seventh, `cable_30kv_630mm2_trefoil`, computes the cables of the example `examples/cable_30kv_630mm2_trefoil.jl` at
-the 50 multiples of 50 Hz up to 2500 Hz. The formulation removes its grounded screens by Kron reduction and transposes its phases.
+the 50 multiples of 50 Hz up to 2500 Hz. Its rows are those of the three cores per metre, with the screens grounded and
+the phases transposed. The test applies both to the computed line by `bothends` and `transposed`.
 Every system lies in earth of 100 Ω·m (εr 10). The problem and the FEM formulation of each script gave the
 FEM rows, with Gmsh 4.15.2 and `GetDP_jll` 3.5.2 on x86_64 Linux. Run each script from the repository
 root as `julia --project=docs test/manual/cases/<case>.jl`.

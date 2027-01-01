@@ -181,7 +181,7 @@ end
         filler = Enclosure(:filler, Circular(17.0e-3), polymer, [insulated, wire][order])
         design = build(CableDesign, "flat", filler)
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:bar => 1, :wire => 2]], id = "flat", line_length = 1.0)
+            connections = [[:bar => 1, :wire => 2]], id = "flat")
         model = FieldModel(
             LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies = [50.0]), FEM())
         gmsh.initialize()
@@ -257,8 +257,7 @@ end
         design = build(CableDesign, "wire-on-layer", core, screen,
             Solid(:layer, offset(screen, 50.0e-6), polymer))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1, :screen => 2]], id = "wire-on-layer",
-            line_length = 1.0)
+            connections = [[:core => 1, :screen => 2]], id = "wire-on-layer")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0)); frequencies = [50.0])
         refined = ComputationOptions(GmshBackend, FEM; mesh_size_factor = m)
@@ -293,7 +292,7 @@ end
         design = build(CableDesign, "pressed",
             Enclosure(:filler, Circular(13.57e-3), pvc, cores(members; r = 0)))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[name => k for (k, name) in enumerate(names)]], id = "pressed", line_length = 1.0)
+            connections = [[name => k for (k, name) in enumerate(names)]], id = "pressed")
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         gmsh.initialize()
         try
@@ -423,7 +422,7 @@ end
         design = build(CableDesign, "duct_wall", bore,
             Solid(:wall, offset(bore, 3e-3), pvc))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1]], id = "duct_wall", line_length = 1.0)
+            connections = [[:core => 1]], id = "duct_wall")
         arc = LineCableModels.BaseGeometry.EllipticArc(
             Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0.5e-3)
         @test LineCableModels.BaseGeometry.turn(arc) ≈ 1 / 4 rtol = 1e-12
@@ -513,7 +512,7 @@ end
             Terminal(:screen,
                 Stranded(:fill, offset(metal, 0.004), polymer, [course; strips])))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2]], id = "mixed_courses")
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         strand, container = map((8, length(regions(system)))) do i
             (; shape) = regions(system)[i]
@@ -551,7 +550,7 @@ end
             design = build(CableDesign, "armour", metal, layer, armour,
                 Solid(:jacket, offset(armour, 4.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [[:core => 1, :armour => 2]], id = "armour", line_length = 1.0)
+                connections = [[:core => 1, :armour => 2]], id = "armour")
             problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100));
                 frequencies = [50.0])
             index = findfirst(region -> region.shape isa LineCableModels.PerforatedShape,
@@ -664,7 +663,7 @@ end
                      trefoil(design; spacing = 2R, at = Placement(0.3, y)) :
                      flat(design; n = 3, spacing = 2R, at = Placement(0.3, y))
         system = build(CableSystem, fill(design, 3), placements;
-            connections = [[:core => k] for k in 1:3], id = "film", line_length = 1.0)
+            connections = [[:core => k] for k in 1:3], id = "film")
         problem = LineParametersProblem(system, reference.earth; frequencies = [1.0e3])
         model = FieldModel(problem, FEM())
         at = model.problem.system.placements

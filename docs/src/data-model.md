@@ -408,13 +408,17 @@ and it has no tubes. The coaxial formulation is computed from these data.
 
 ## Cable systems
 
-The call `build(CableSystem, designs, placements; connections, id, line_length)` places each
+The call `build(CableSystem, designs, placements; connections, id)` places each
 design at its [`Placement`](@ref) in the frame of the system. With the connections of each
-cable, a conductor index is assigned to each terminal of its design:
+cable, a conductor index `k ≥ 1` is assigned to each terminal of its design. Terminals with the
+same index are connected along the whole line and form one conductor, called a bundle. The
+subconductors of a phase of an overhead line are a bundle, and so are a sheath and the armor in
+contact with it.
 
-- With an index `k ≥ 1`, the terminal is connected to conductor `k` of the circuit.
-- Terminals with the same index are bonded and form one conductor, called a bundle.
-- With the index `0`, the terminal is grounded and then eliminated by the Kron reduction.
+A system describes one cross-section. What is connected at the ends and at the joints of the
+line is given to the [line model](theory/line-models.md), and so is the length. A sheath or an
+earth wire that is grounded there, as in `bothends(line, 12e3, :sheath)`, has an index of its
+own in the system.
 
 The index says which terminals form a conductor, and does not order the conductors. The rows of the line
 parameters are the conductors in the order in which `connections` first names them.
@@ -484,18 +488,18 @@ end
 The cables of a line are listed in a block of `@system`. In each line of the block, one design
 is placed with `@at`, and the conductor index of each of its terminals is given after the
 coordinates.
-The block expands to `build(CableSystem, designs, placements; connections, id,
-line_length)`, with one design, one placement and one connection for each cable. The block
+The block expands to `build(CableSystem, designs, placements; connections, id)`, with one
+design, one placement and one connection for each cable. The block
 below and the call after it return the same system:
 
 ```@example data-model
 wire = build(CableDesign, "bare_wire", Terminal(:core, core(copper; r = 4.0e-3))) # [m]
-pair = @system "pair" line_length = 1000.0 begin
+pair = @system "pair" begin
     @at wire (0.0, -1.0) core = 1 # [m]
     @at wire (0.1, -1.0) core = 2 # [m]
 end
 same = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(0.1, -1.0)];
-    connections = [[:core => 1], [:core => 2]], id = "pair", line_length = 1000.0) # [m]
+    connections = [[:core => 1], [:core => 2]], id = "pair")
 pair.terminals == same.terminals && pair.placements == same.placements
 ```
 
@@ -505,9 +509,9 @@ system below contains two circuits of the cable of the section [Builders](@ref),
 label and the conductor index of each terminal are given in its table of terminals:
 
 ```@example data-model
-circuits = @system "two_circuits" line_length = 1000.0 begin
-    @trefoil cable (-0.5, -1.0) spacing = 2r_ex(boundary(cable)) core = (1, 2, 3) screen = 0 # [m]
-    @trefoil cable (0.5, -1.0) spacing = 2r_ex(boundary(cable)) core = (4, 5, 6) screen = 0 # [m]
+circuits = @system "two_circuits" begin
+    @trefoil cable (-0.5, -1.0) spacing = 2r_ex(boundary(cable)) core = (1, 2, 3) screen = (7, 8, 9) # [m]
+    @trefoil cable (0.5, -1.0) spacing = 2r_ex(boundary(cable)) core = (4, 5, 6) screen = (10, 11, 12) # [m]
 end
 circuits.terminals
 ```

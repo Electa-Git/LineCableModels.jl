@@ -290,13 +290,12 @@ Order = [:constant, :type, :function]
 Private = false
 ```
 
-## Bundle reductiom and Kron elimination
+## Bundle reduction
 
-The reductions are applied to the assembled matrices in order. The conductors that share a
-connection index are first merged by the bundle, and the conductors at zero voltage are then
-removed by the Kron elimination. When selected, the ideal transposition is applied to `Z` and `Y` after the
-admittance is computed. In the elimination and in the inversion of the reduced potential
-coefficients, the matrices are factored by `factorize!`.
+The conductors that share a connection index form one conductor, the bundle, and the reduction is
+applied to the assembled matrices. The conductors of a bundle have equal voltages. The voltage of each
+less that of the first is zero, and its row is removed by Kron reduction. In this reduction
+and in the inversion of the reduced potential coefficients, the matrices are factored by `factorize!`.
 
 ```@docs
 BundleReduction
@@ -304,8 +303,7 @@ evaluate!(reduction::BundleReduction, M::AbstractMatrix)
 KronReduction
 evaluate!(reduction::KronReduction, M::AbstractMatrix)
 factorize!
-initialize_buffers(::Type{T}, system::CableSystem, options::FormulationOptions) where {T <: Real}
-transposition!
+initialize_buffers(::Type{T}, system::CableSystem) where {T <: Real}
 ```
 
 ## Frequency scan

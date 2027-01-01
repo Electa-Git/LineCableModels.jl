@@ -34,7 +34,7 @@ problem = @parametric begin
         end
         insulation(below, pe; t)
     end
-    system = @system "two_insulated_wires" line_length = 1.0 begin # [m]
+    system = @system "two_insulated_wires" begin # [m]
         @at wire (0.0, -1.0) core = 1 # [m]
         @at wire (1.0, -1.0) core = 2
     end

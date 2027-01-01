@@ -163,6 +163,7 @@ Return the terminal `name` of the conductor `part`.
 
 # Errors
 
+- Throws `ArgumentError` when `name` contains a colon.
 - Throws `ArgumentError` when `part` contains no conductive region.
 - Throws `ArgumentError` when `part` is a group with a dielectric part. The dielectric is
   declared as a part of its own, as in `Group(Terminal(:core, conductor), insulation)`.
@@ -170,6 +171,10 @@ Return the terminal `name` of the conductor `part`.
 function Terminal(name::Symbol, part::AbstractCablePart{T}) where {T}
     # A group of one part is that part: one conductor has one tree, with or without the group.
     part isa Group && length(part.parts) == 1 && return Terminal(name, only(part.parts))
+    # The label `cable:1:core` of a conductor separates the cable and the name by a colon.
+    occursin(':', String(name)) && throw(ArgumentError(
+        "the name \"$name\" of a terminal contains a colon, which separates the cable and the " *
+        "name in the label of a conductor. Write \"$(replace(String(name), ':' => '_'))\""))
     any(region -> region.material isa CONDUCTOR, regions(part)) || throw(ArgumentError(
         "the terminal :$name does not contain a conductive region"))
     return Terminal{T}(name, validate(part, name))

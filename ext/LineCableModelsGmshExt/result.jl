@@ -19,15 +19,14 @@ end
 Compute the series impedances and shunt admittances of the model of `state` at `samples` on
 its run directory, which `directory` prepares, in its Gmsh session. Mesh the samples with
 `run_gmsh`, solve them with `run_getdp`, and read their primitive matrices with
-`post_process!`. Then apply the bundle and Kron reductions to the primitive matrices of each
+`post_process!`. Then apply the bundle reduction to the primitive matrices of each
 sample. Compute the shunt admittance from the reduced potential coefficient:
 
 ```math
 Y = P_{\\mathrm{r}}^{-1},
 ```
 
-where ``P_{\\mathrm{r}}`` is the reduced potential coefficient \\[Ω·m\\]. Apply the ideal
-transposition to both result matrices when selected.
+where ``P_{\\mathrm{r}}`` is the reduced potential coefficient \\[Ω·m\\].
 
 Called with the matrices of one frequency, the state computes one sample: the regular
 finite-element computation of its frequency at the longitudinal wavenumber in its buffers,
@@ -40,9 +39,9 @@ sample.
   - `trace`: destinations for the primitive `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal. The
     traced `P` is ``s`` times the `P` of `primitives`, with ``s = \\mathrm{j} 2 \\pi f``.
   - `primitives`: destinations for the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] of
-    the run, by terminal and by sample. The reductions overwrite them.
+    the run, by terminal and by sample. The reduction overwrites them.
   - `directory`: the run directory of the computation.
-  - `bundle` and `kron`: the [`BundleReduction`](@ref) and the [`KronReduction`](@ref).
+  - `bundle`: the [`BundleReduction`](@ref).
   - `identity` and `pivots`: the arrays of the inversion of ``P_{\\mathrm{r}}``.
 - `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and sample, or
   of the one frequency.
@@ -57,7 +56,7 @@ sample.
 """
 function (state::Computation{<:FEM, T})(Z::AbstractArray{Complex{T}, 3},
         Y::AbstractArray{Complex{T}, 3}, samples) where {T <: Real}
-    (; formulation, buffers, options) = state
+    (; buffers, options) = state
     (; trace, primitives) = buffers
     model = state.input
     path = buffers.directory
@@ -73,18 +72,14 @@ function (state::Computation{<:FEM, T})(Z::AbstractArray{Complex{T}, 3},
                                    view(primitives.P,:,:,k)
         end
     end
-    (; bundle, kron, identity, pivots) = buffers
+    (; bundle, identity, pivots) = buffers
     for k in axes(primitives.Z, 3)
         Zk = view(Z,:,:,k)
         Yk = view(Y,:,:,k)
         # The reduced matrix is a view of the reduction, so Z is copied before P reduces.
-        copyto!(Zk, evaluate!(kron, evaluate!(bundle, view(primitives.Z,:,:,k))))
-        P_r = evaluate!(kron, evaluate!(bundle, view(primitives.P,:,:,k)))
+        copyto!(Zk, evaluate!(bundle, view(primitives.Z,:,:,k)))
+        P_r = evaluate!(bundle, view(primitives.P,:,:,k))
         ldiv!(Yk, factorize!(P_r, pivots), identity)
-        if formulation.options.transposition
-            transposition!(Zk)
-            transposition!(Yk)
-        end
     end
     return Z
 end

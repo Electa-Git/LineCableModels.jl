@@ -30,7 +30,7 @@ function cases(; r_wire = 0.0425, t_ins = 1.0e-3, eps_ins = 2.3, rho_cu = 1.7241
                                                      build(CableSystem, [a, b],
                                                          [Placement(0.0, -1.0),
                                                              Placement(x2, -1.0)];
-                                                         connections, id = case, line_length = 1.0),
+                                                         connections, id = case),
                                                      homogeneous(electric = (;
                                                          rho = rho_earth_w)); frequencies, temperature)
                                                  for (case, (a, b)) in wires]
@@ -60,8 +60,7 @@ function cases(; r_wire = 0.0425, t_ins = 1.0e-3, eps_ins = 2.3, rho_cu = 1.7241
             semicon_outer, shield, layer, armour,
             Solid(:armour_jacket, offset(armour, 4.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :sheath => 2, :armour => 3]], id = case,
-            line_length = 1000.0)
+            connections = [[:core => 1, :sheath => 2, :armour => 3]], id = case)
         push!(result,
             case => LineParametersProblem(system,
                 homogeneous(electric = (; rho = rho_earth_c, eps_r = eps_earth_c)); frequencies, temperature))
@@ -225,7 +224,7 @@ end
         end
         results = map(designs) do design
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [[:core => 1, :sheath => 2]], id = "bare", line_length = 1.0)
+                connections = [[:core => 1, :sheath => 2]], id = "bare")
             problem = LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                 frequencies = [50.0, 1.0e5])
@@ -277,7 +276,7 @@ end
                                  CircularPattern(6; r = 3.0e-3)),
                              LayRatio(12), 3.0e-3)])))
             system = build(CableSystem, [design], [Placement(0.0, 10.0)];
-                connections = [[:core => 1]], id = "bare_stranded", line_length = 1.0)
+                connections = [[:core => 1]], id = "bare_stranded")
             problem = LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                 frequencies = [50.0, 1.0e5])
@@ -368,7 +367,7 @@ end
                   Measurements.uncertainty(r_e) == Measurements.uncertainty(r)
         for r_e in getproperty.(conductors(input)[1:3], :r_ex))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:a => 1, :b => 2, :c => 3, :pipe => 4]], id = "pipe", line_length = 1.0)
+            connections = [[:a => 1, :b => 2, :c => 3, :pipe => 4]], id = "pipe")
         problem = LineParametersProblem(
             system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0, 1.0e3, 1.0e5])
@@ -402,7 +401,7 @@ end
             design = build(CableDesign, "stranded", bundle, pipe,
                 Solid(:coating, offset(pipe, 5.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [[:a => 1, :pipe => 2]], id = "stranded", line_length = 1.0)
+                connections = [[:a => 1, :pipe => 2]], id = "stranded")
             problem = LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                 frequencies = [50.0])
@@ -467,7 +466,7 @@ end
 
     @testset "the circuits of a line of measured length" begin
         line = compute(
-            flat_problem(; frequencies = [50.0, 1.0e3], grounded = false), CoaxialFormulation())
+            flat_problem(; frequencies = [50.0, 1.0e3]), CoaxialFormulation())
         # One of three minor sections has a measured length.
         sequences(M, ℓ) = fortescue(M(crossbonded(line, [ℓ, 500.0, 500.0], :sheath)))
         for model in (ExactPi, NominalPi)
@@ -495,12 +494,12 @@ end
         state = Engine.init(problem, formulation, options)
         JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(state)
         # The check reads the nominal values of an uncertain problem.
-        given = @inferred Engine.domain(problem, formulation.options)
+        given = @inferred Engine.domain(problem)
         tubes = @inferred Engine.domain(input, problem)
         presented = merge(given, tubes)
         @test all(eltype(presented[key]) === Float64 for key in keys(presented))
         @test (@inferred LineCableModels.validate(presented, formulation)) === presented
-        JET.@test_opt target_modules=(LineCableModels,) Engine.domain(problem, formulation.options)
+        JET.@test_opt target_modules=(LineCableModels,) Engine.domain(problem)
         JET.@test_opt target_modules=(LineCableModels,) Engine.domain(input, problem)
         JET.@test_opt target_modules=(LineCableModels,) LineCableModels.validate(presented, formulation)
     end

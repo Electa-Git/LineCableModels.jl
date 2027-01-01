@@ -22,8 +22,7 @@ end
 # The formulas that compute at an order take `order`, the impedances and the potentials alike. `()` is the default,
 # the orders that the distances between the conductors require.
 function interior_result(designs, placements, connections; order = 0, kw...)
-    system = build(CableSystem, designs, placements; connections, id = "interior",
-        line_length = 1.0)
+    system = build(CableSystem, designs, placements; connections, id = "interior")
     problem = LineParametersProblem(
         system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
         frequencies = [50.0, 1.0e3, 1.0e5, 1.0e6])
@@ -602,7 +601,7 @@ end
         end
         room = Enclosure(:room, Circular(9.0e-3), air, collect(bars))
         system = build(CableSystem, [build(CableDesign, "bars", room)], [Placement(0, -1)];
-            connections = [[:a => 1, :b => 2]], id = "bars", line_length = 1.0)
+            connections = [[:a => 1, :b => 2]], id = "bars")
         frequencies = [0.01, 50.0, 1.0e3, 1.0e6]
         result = @test_logs compute(
             LineParametersProblem(
@@ -628,7 +627,7 @@ end
         end
         room = Enclosure(:room, Circular(9.0e-3), air, collect(bars))
         system = build(CableSystem, [build(CableDesign, "bars", room)], [Placement(0, -1)];
-            connections = [[:a => 1, :b => 2]], id = "bars", line_length = 1.0)
+            connections = [[:a => 1, :b => 2]], id = "bars")
         result = compute(
             LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
@@ -702,7 +701,7 @@ end
         @testset "members that no conductor surrounds have the earth return of their cable" begin
             problem = LineParametersProblem(
                 build(CableSystem, [design], [Placement(0, -1)];
-                    connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0),
+                    connections = [[:a => 1, :b => 2, :c => 3]], id = "interior"),
                 homogeneous(electric = (; rho = 100.0, eps_r = 10.0)); frequencies = [50.0])
             (; data, cables, metals) = coaxial_input(problem)
             @test length.(data.members) == [3]
@@ -737,7 +736,7 @@ end
             system = build(CableSystem, [design, design],
                 [Placement(-0.02, -1), Placement(0.02, -1)];
                 connections = [[:a => 1, :b => 2, :c => 3], [:a => 4, :b => 5, :c => 6]],
-                id = "interior", line_length = 1.0)
+                id = "interior")
             problem = LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                 frequencies = [50.0, 1.0e3, 1.0e5, 1.0e6])
@@ -1040,7 +1039,7 @@ end
         @test apart(1) > 1.0e-4 > 1.0e-8 > apart(4)
         problem = LineParametersProblem(
             build(CableSystem, [nested], [Placement(0, -1)]; connections = [connections],
-                id = "nested", line_length = 1.0),
+                id = "nested"),
             homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0])
         cable = only(coaxial_input(problem).data.members)
@@ -1178,11 +1177,12 @@ end
             layers...) = [core(name, d * cis(2π * k / 3), 2.0e-3, layers...)
                           for (k, name) in enumerate((:a, :b, :c))]
         room(c, medium, parts) = Enclosure(:room, Circular(c), medium, parts)
-        names = [:a => 1, :b => 2, :c => 3, :screen => 0]
+        names = [:a => 1, :b => 2, :c => 3, :screen => 4]
+        # The screen is the last conductor. Its voltage is zero, and `Y` is without its row and column.
         Y(design,
             order;
             names = names) = interior_result([design], [Placement(0, -1)],
-            [names]; order).Y[:, :, 1]
+            [names]; order).Y[1:(end - 1), 1:(end - 1), 1]
         off(a, b) = maximum(abs, a - b) / maximum(abs, b)
         rubber,
         alumina = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0)),
@@ -1212,7 +1212,7 @@ end
         wire = core(:a, 27.0e-3, 2.0e-3, (1.0e-3, polymer))
         design = cable(room(30.0e-3, air, [wire]))
         default,
-        high = (Y(design, order; names = [:a => 1, :screen => 0]) for order in ((), 250))
+        high = (Y(design, order; names = [:a => 1, :screen => 2]) for order in ((), 250))
         @test default[1, 1] ≈ high[1, 1] rtol = 1.0e-5
     end
 
@@ -1263,7 +1263,7 @@ end
             build(CableSystem, [build(CableDesign, "strip", room, screen)],
                 [Placement(0, -1)];
                 connections = [[:a => 1, :b => 2, :c => 3, :strip => 4, :screen => 5]],
-                id = "strip", line_length = 1.0),
+                id = "strip"),
             homogeneous(electric = (; rho = 100.0, eps_r = 10.0)); frequencies = [1.0e7])
         result = @test_logs compute(
             problem, CoaxialFormulation())
@@ -1325,8 +1325,7 @@ end
             (twin(polymer, screen; inner = semicon), [:a, :b, :screen], :lossless, :lossy),
             (twin(polymer, jacket), [:a, :b], :lossless, :lossless))
             system = build(CableSystem, [design], [Placement(0, -1)];
-                connections = [[name => k for (k, name) in enumerate(names)]], id = "scan",
-                line_length = 1.0)
+                connections = [[name => k for (k, name) in enumerate(names)]], id = "scan")
             earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0))
             formulation = CoaxialFormulation(; insulation_admittance, semicon_admittance)
             at(f) = compute(LineParametersProblem(system, earth; frequencies = f), formulation).Y

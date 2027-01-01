@@ -261,7 +261,7 @@ using LineCableModels.Commons: tolerance
             Solid(:insulation, offset(rod, 10.0e-3), polymer))
         results = map((design, solid)) do cable
             system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
-                connections = [[:core => 1]], id = cable.id, line_length = 1.0)
+                connections = [[:core => 1]], id = cable.id)
             return compute(
                 LineParametersProblem(
                     system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));

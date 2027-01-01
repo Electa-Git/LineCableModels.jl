@@ -387,7 +387,7 @@ end
         Solid(:core_insulation, offset(core, 1.0e-3), polymer),
         Terminal(:sheath, Solid(:sheath_copper, Tubular(10.0e-3, 21.0e-3), copper)))
     system = build(CableSystem, [thick], [Placement(0.0, -1.0)];
-        connections = [[:core => 1, :sheath => 2]], id = "thick_tube", line_length = 1.0)
+        connections = [[:core => 1, :sheath => 2]], id = "thick_tube")
     problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100));
         frequencies = [50.0, 1.0e4, 1.0e6])
     formulation = CoaxialFormulation(internal_impedance = :wedepohl1973)
@@ -401,7 +401,7 @@ end
         Solid(:core_insulation, offset(core, 1.0e-3), polymer),
         Terminal(:sheath, Solid(:sheath_copper, Tubular(20.0e-3, 21.0e-3), copper)))
     system = build(CableSystem, [thin], [Placement(0.0, -1.0)];
-        connections = [[:core => 1, :sheath => 2]], id = "thin_tube", line_length = 1.0)
+        connections = [[:core => 1, :sheath => 2]], id = "thin_tube")
     problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100));
         frequencies = [50.0, 1.0e4, 1.0e6])
     @test_logs compute(problem, formulation)
@@ -409,7 +409,7 @@ end
     solid = build(CableDesign, "solid_conductor",
         Terminal(:core, Solid(:core_metal, Circular(10.5e-3), copper)))
     system = build(CableSystem, [solid], [Placement(0.0, -1.0)];
-        connections = [[:core => 1]], id = "solid_conductor", line_length = 1.0)
+        connections = [[:core => 1]], id = "solid_conductor")
     problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100));
         frequencies = [50.0, 1.0e4, 1.0e6])
     result = @test_logs compute(problem, formulation)
@@ -445,7 +445,7 @@ end
         design = build(
             CableDesign, "loops_$n", Solid(:bore, Circular(r[1]), polymer), layers...)
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[names[k] => k for k in 1:n]], id = design.id, line_length = 1.0)
+            connections = [[names[k] => k for k in 1:n]], id = design.id)
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies)
         compute(problem, CoaxialFormulation(); trace = true).trace.Zin
     end

@@ -21,7 +21,7 @@ const ZBASE = 30.0^2 / 100
 const CALLS = Threads.Atomic{Int}(0)
 function cable(point, f)
     Threads.atomic_add!(CALLS, 1)
-    problem = flat_problem(; frequencies = [f], grounded = false)
+    problem = flat_problem(; frequencies = [f])
     return LineParametersProblem(
         problem.system, homogeneous(electric = (; rho = point.rho, eps_r = 10.0));
         temperature = problem.temperature, frequencies = [f])
@@ -57,14 +57,14 @@ end
     # HarmonicPowerModels has the exact π circuit of a uniform line in closed form. The network is of
     # 60 Hz, because 50 Hz is the default of both packages.
     @testset "uniform line" begin
-        transposed_line = CoaxialFormulation(transposition = true)
-        grounded(point, f) = flat_problem(; frequencies = [f])
+        balanced(line) = grounded_cores(line; transposed = true)
         uniform = UncertainLines(
             Dict(1 => (
-                problem = grounded, route = (line, point) -> [Section(line, point.length)],
-                zbase = ZBASE)), transposed_line, BOX; f1 = 60)
+                problem = cable,
+                route = (line, point) -> [Section(balanced(line), point.length)],
+                zbase = ZBASE)), CoaxialFormulation(), BOX; f1 = 60)
         function meter(f, sequence)
-            line = compute(grounded(NOMINAL, f), transposed_line)
+            line = balanced(compute(cable(NOMINAL, f), CoaxialFormulation()))
             Z, Y = line.Z[:, :, 1], line.Y[:, :, 1]
             k = sequence isa ZeroSequence ? 2 : -1
             return Z[1, 1] + k * Z[1, 2], Y[1, 1] + k * Y[1, 2]
@@ -109,10 +109,10 @@ end
     # sequence of three phases.
     @testset "conductors of a route" begin
         function one_cable(point, f)
-            problem = flat_problem(; frequencies = [f], grounded = false)
+            problem = flat_problem(; frequencies = [f])
             system = build(
                 CableSystem, problem.system.designs[1:1], [Placement(0.0, -1.0)];
-                connections = [[:core => 1, :sheath => 2]], id = "one", line_length = 1.0)
+                connections = [[:core => 1, :sheath => 2]], id = "one")
             return LineParametersProblem(system, problem.earth; frequencies = [f])
         end
         open = UncertainLines(

@@ -88,9 +88,9 @@
             phase
         end
         formulation = @formulation begin
-            kron = !(layout in (:bipole, :single))
+            modes = layout in (:bipole, :single) ? :fan2009 : ()
         end
-        @test formulation === CoaxialFormulation(kron = true)
+        @test formulation === CoaxialFormulation()
         # A function of the package takes the input, here by the name of its module.
         study = @parametric begin
             layer = LineCableModels.EarthLayer(electric = (; rho = 100.0), thickness in [
