@@ -147,6 +147,13 @@ Private = true
 Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
 ```
 
+## ATPDraw
+
+```@autodocs
+Modules = [LineCableModels.ATPDraw]
+Order = [:module, :function]
+```
+
 ## Gmsh extension
 
 ```@autodocs

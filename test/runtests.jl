@@ -127,6 +127,7 @@ end
         include("engine/interior.jl")
         include("engine/fortescue.jl")
         include("engine/linemodels.jl")
+        include("atpdraw/atpdraw.jl")
         include("measurements/extension.jl")
         include("measurements/propagation.jl")
         include("forwarddiff/extension.jl")

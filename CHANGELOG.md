@@ -65,6 +65,10 @@ against the analytical formulas.
   `overhead_line(system, earth, formulation, route)` an overhead line. The function `route(line)`
   returns the route of the line, with its length and the grounding of its sheaths and earth wires. The
   laying can change along the route.
+- `ATPDraw.write(path, line)` writes the matrices of a result to a file that ATPDraw imports, for a
+  cable of any construction and for both backends. `ATPDraw.write(path, problem, formulation;
+  line_length)` writes coaxial cables, side by side or in one pipe, as the line and cable component of
+  an ATPDraw project. The page [Electromagnetic transients](docs/src/transients.md) describes both.
 - The relation `:lossy` of the slot `earth_properties` adds the polarization loss of a soil, given
   by its loss tangent, to its conductivity. The default, `:constant`, leaves the loss out.
 - `meshreport(path)` counts the elements of a mesh that a run of the FEM backend kept, and gives

@@ -15,6 +15,8 @@ This example covers:
 3. Computing the line parameters of the cores and the screens.
 4. Grounding the screens in the π circuit of the line with [`bothends`](@ref).
 5. Obtaining the positive-sequence parameters with [`fortescue`](@ref).
+6. Writing the line for the program ATPDraw with
+   [`ATPDraw.write`](@ref LineCableModels.ATPDraw.write).
 =#
 
 # Load the package:
@@ -144,6 +146,25 @@ depth is small against its radius.
  for h in (5, 7, 11, 13, 25, 50)]
 
 #=
+## Files for ATPDraw
+
+The transients of a network with this line are computed by ATP-EMTP, whose circuits are drawn in
+ATPDraw. The matrices of the result are written for the option *Matrix import* of its line and cable
+component. The cables are also written as that component, 1 km long at 50 Hz, and ATPDraw then computes
+the matrices. The page [Electromagnetic transients](../transients.md) describes the two files.
+=#
+
+# Write the matrices and the cables:
+folder = mktempdir()
+matrices = ATPDraw.write(joinpath(folder, "trefoil_matrices.xml"), result)
+cables = ATPDraw.write(
+    joinpath(folder, "trefoil_cables.xml"), problem, CoaxialFormulation();
+    line_length = 1.0e3) # [m]
+
+# The core and the screen of the first cable in the file, each with its insulation:
+foreach(println, first(filter(contains("<conductor"), readlines(cables)), 2))
+
+#=
 ## Conclusion
 
 This example has demonstrated how to:
@@ -152,4 +173,5 @@ This example has demonstrated how to:
 2. Compute the line parameters at the harmonics of the power frequency.
 3. Ground the screens in the π circuit of the line.
 4. Get the positive-sequence parameters from the symmetrical components of the circuit.
+5. Write the line for a study of transients in ATPDraw.
 =#

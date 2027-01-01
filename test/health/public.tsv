@@ -1,3 +1,4 @@
+ATPDraw.write
 BaseGeometry.Arc
 BaseGeometry.Contour
 BaseGeometry.Curve
@@ -201,6 +202,7 @@ LineCableModels.@parametric
 LineCableModels.@system
 LineCableModels.@terminal
 LineCableModels.@trefoil
+LineCableModels.ATPDraw
 LineCableModels.AbstractBackend
 LineCableModels.AbstractCablePart
 LineCableModels.AbstractFormula
