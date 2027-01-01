@@ -435,6 +435,12 @@ version = "0.4.20"
     SymbolicUtils = "d1185830-fcd6-423d-90d6-eec64667417b"
     Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 
+[[deps.FastLapackInterface]]
+deps = ["LinearAlgebra"]
+git-tree-sha1 = "438747a277cff4b11f93358d8376eeec8db0fed2"
+uuid = "29a986be-02c6-4525-aec4-84b980013641"
+version = "2.1.1"
+
 [[deps.FileIO]]
 deps = ["Pkg", "Requires", "UUIDs"]
 git-tree-sha1 = "6621fef488e496356c9c9625d0562c12a6070819"
@@ -895,17 +901,21 @@ uuid = "38a345b3-de98-5d2b-a5d3-14cd9215e700"
 version = "2.42.4+0"
 
 [[deps.LineCableModels]]
-deps = ["AbstractTrees", "DocStringExtensions", "IntervalSets", "LinearAlgebra", "PrecompileTools", "Printf", "QuadGK", "SparseArrays", "SpecialFunctions"]
+deps = ["AbstractTrees", "CommonSolve", "DocStringExtensions", "FastLapackInterface", "IntervalSets", "LinearAlgebra", "PrecompileTools", "Printf", "QuadGK", "Random", "SparseArrays", "SpecialFunctions", "Statistics"]
 path = "../../.."
 uuid = "dffb7669-8cd4-4628-99dd-7694e356ba37"
-version = "0.1.0"
+version = "0.2.0"
 
     [deps.LineCableModels.extensions]
+    LineCableModelsArblibExt = "Arblib"
     LineCableModelsForwardDiffExt = "ForwardDiff"
     LineCableModelsGmshExt = ["Gmsh", "GetDP_jll", "OpenBLAS32_jll", "OpenBLAS_jll"]
+    LineCableModelsHarmonicPowerModelsExt = "HarmonicPowerModels"
     LineCableModelsIntervalArithmeticExt = ["IntervalArithmetic", "Arblib"]
     LineCableModelsMakieExt = ["Makie", "GeometryBasics"]
     LineCableModelsMeasurementsExt = "Measurements"
+    LineCableModelsPowerDynamicsExt = "PowerDynamics"
+    LineCableModelsPowerImpedanceExt = "PowerImpedance"
 
     [deps.LineCableModels.weakdeps]
     Arblib = "fb37089c-8514-4489-9461-98f9c8763369"
@@ -913,11 +923,14 @@ version = "0.1.0"
     GeometryBasics = "5c1252a2-5f33-56bf-86c9-59e7332b4326"
     GetDP_jll = "64fe771e-770e-5521-a1a6-84a20a48b0cb"
     Gmsh = "705231aa-382f-11e9-3f0c-b7cb4346fdeb"
+    HarmonicPowerModels = "56365af1-a032-4c1d-861b-3c9f15bdb54e"
     IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
     Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
     Measurements = "eff96d63-e80a-5855-80a2-b1b0885c5ab7"
     OpenBLAS32_jll = "656ef2d0-ae68-5445-9ca0-591084a874a2"
     OpenBLAS_jll = "4536629a-c528-5b80-bd46-f80d51c5b363"
+    PowerDynamics = "cc46b21f-1b17-51c2-b642-af74c3d3a8be"
+    PowerImpedance = "2b9e73d6-9f99-4895-a28a-fad5d1cd90f9"
 
 [[deps.LinearAlgebra]]
 deps = ["Libdl", "OpenBLAS_jll", "libblastrampoline_jll"]
