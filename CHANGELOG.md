@@ -13,6 +13,17 @@ against the analytical formulas.
 
 ### Added
 
+- A block of `@parametric` declares a parametric study beside the values of one problem.
+  `t = 8.0e-3 in percent(-5, 10)` or `rho = 100.0 in limits(10, 1000; scale = :log)` gives the
+  limits of a value, and `rho in [10, 100, 1000]` gives a list of values.
+  `(rho, eps_r) in [(10, 30), (100, 10)]` gives pairs of values that change together.
+  `earth_impedance in (:martins2026, :saad1996)` in a block of `@formulation` gives several
+  formulas. `compute(problem, formulation, study)` returns an array of results with their inputs
+  and formulas, for the study `Combinatorial`, `MonteCarlo` or `LinearError`.
+  `sobol(quantity, results)` gives the share of each input in the variance of a quantity,
+  `cor(quantity, results)` their correlation, and `draws(quantity, results)` the random values, of
+  which Statistics gives the mean, the standard deviation and the quantiles. The page
+  [Parametric studies](docs/src/parametric.md) describes it.
 - `distance(x, m)` and `far(x, m)` of a shape, a contour or a curve `x` give the radius of
   the largest circle about the point `m` that does not overlap `x`, and of the smallest
   circle about `m` that contains it. The point `m` defaults to the origin.

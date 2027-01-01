@@ -641,7 +641,8 @@ end
 
 Build a formulation from the lines of a block. Each line is a keyword of the constructor of
 `Type`, or of [`CoaxialFormulation`](@ref) without a type. A selection by key is a chain of
-the tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref).
+the tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref). A line `name in list` gives the
+keyword `name` each value of the list, and [`compute`](@ref) takes the formulations together.
 
 # Arguments
 
@@ -650,7 +651,8 @@ the tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref).
 
 # Returns
 
-- The formulation built by the constructor from the keywords.
+- The formulation built by the constructor from the keywords. With a line `name in list`, a
+  [`ParametricBuilder`](@ref) of the formulations.
 
 # Errors
 
@@ -673,9 +675,9 @@ end
 """
 macro formulation(block)
     lines = [line for line in block.args if !(line isa LineNumberNode)]
-    return Expr(:call, CoaxialFormulation, Expr(:parameters, map(esc, lines)...))
+    return parametric(__module__, Expr(:call, CoaxialFormulation, Expr(:parameters, lines...)))
 end
 macro formulation(type, block)
     lines = [line for line in block.args if !(line isa LineNumberNode)]
-    return Expr(:call, esc(type), Expr(:parameters, map(esc, lines)...))
+    return parametric(__module__, Expr(:call, type, Expr(:parameters, lines...)))
 end

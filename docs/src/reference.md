@@ -44,6 +44,23 @@ Private = true
 Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
 ```
 
+## ParametricInputs
+
+```@autodocs
+Modules = [LineCableModels.ParametricInputs]
+Order = [:module, :constant, :type, :function, :macro]
+Public = true
+Private = false
+```
+
+```@autodocs
+Modules = [LineCableModels.ParametricInputs]
+Order = [:type, :function]
+Public = false
+Private = true
+Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+```
+
 ## Materials
 
 ```@autodocs

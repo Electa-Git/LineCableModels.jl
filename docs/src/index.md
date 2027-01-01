@@ -13,11 +13,12 @@ by the finite-element method on the actual cross-section of the cables.
 
 ## Documentation outline
 
-- [Examples](examples.md): construction of five cable systems and computation of their line
-  parameters.
+- [Examples](examples.md): construction of five cable systems, computation of their line
+  parameters and a parametric study.
 - [Cable data model](data-model.md): materials, shapes, cable parts, designs and systems.
 - [Cable gallery](gallery.md): cross-sections of cables, each with its declaration.
 - [Line parameters](computing.md): problems, formulations, computations and results.
+- [Parametric studies](parametric.md): ranges of the inputs and lists of formulas in one computation.
 - [Finite element solver](fem.md): finite-element backend of the Gmsh extension and its options.
 - [Uncertainty quantification](uncertainty.md): propagation of input uncertainties to the line parameters.
 - [Theoretical foundations](theory/contents.md): matrix formulation, formulas of each physical
@@ -91,6 +92,15 @@ resistance and the geometric mean radius of its regions, including the overlengt
 wires and rectangular strands laid on helices. The axial magnetic field of the helical current
 is included in the self and mutual impedances of the laid conductors. With a Makie backend
 loaded, designs, their equivalents and systems are drawn by `plot`.
+
+### Parametric studies
+
+A study of several cases is written as one problem. In a block of the macro `@parametric`, a value is
+followed by its limits, as in `t = 8.0e-3 in percent(-5, 10)`, or replaced by a list, as in
+`rho in [10, 100, 1000]`. The formulas are varied in the same way in a block of `@formulation`.
+The call of `compute` is that of one problem. It computes the combinations of the values, random
+values between the limits, or the standard deviation that follows from the limits. The results
+are an array with the inputs and the formulas of each result.
 
 ### Extension of the engine
 

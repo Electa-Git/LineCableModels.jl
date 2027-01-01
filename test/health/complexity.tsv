@@ -20,10 +20,13 @@ cognitive	22	surfaces	src/engine/harmonics.jl
 cognitive	22	greens!	src/engine/internalimpedance/InternalImpedance.jl
 cognitive	21	patches!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	21	pack	src/datamodel/packing.jl
+cognitive	21	Base.show	src/engine/parametric.jl
 cognitive	20	dimension	src/basegeometry/parallel.jl
 cognitive	20	SectorShaped	src/datamodel/geometry.jl
+cognitive	20	assigned	src/parametricinputs/builder.jl
 cognitive	19	draw	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	19	BoundaryCharge	src/engine/sectors.jl
+cognitive	19	parametric	src/parametricinputs/builder.jl
 cognitive	18	pack	src/datamodel/packing.jl
 cognitive	18	modal!	src/engine/earthreturn/martins2026.jl
 cognitive	17	compact	src/datamodel/compaction.jl
@@ -31,6 +34,7 @@ cognitive	17	Contour	src/datamodel/contour.jl
 cognitive	17	Λ	src/engine/harmonics.jl
 cognitive	16	breakpoints!	src/engine/integral.jl
 cognitive	16	Formula	src/engine/internalimpedance/InternalImpedance.jl
+cognitive	16	Base.show	src/parametricinputs/builder.jl
 cyclomatic	31	SommerfeldIntegral	src/engine/integral.jl
 cyclomatic	24	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	23	orders	src/engine/harmonics.jl
@@ -48,6 +52,7 @@ cyclomatic	17	post_process!	ext/LineCableModelsGmshExt/getdp.jl
 cyclomatic	16	walk!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	16	Thermal	src/materials/Materials.jl
 cyclomatic	15	BoundaryCharge	src/engine/sectors.jl
+cyclomatic	15	parametric	src/parametricinputs/builder.jl
 cyclomatic	14	dimension	src/basegeometry/parallel.jl
 cyclomatic	14	compact	src/datamodel/compaction.jl
 cyclomatic	14	pack	src/datamodel/packing.jl

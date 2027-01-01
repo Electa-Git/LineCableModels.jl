@@ -21,7 +21,7 @@ BaseGeometry.support	5	5
 BaseGeometry.turn	3	3
 BaseGeometry.winding	3	3
 Commons.build	3	2
-Commons.compute	3	3
+Commons.compute	10	10
 Commons.defaults	52	6
 Commons.initialize_buffers	16	6
 Commons.integrate	20	14
@@ -60,6 +60,7 @@ Engine.backend	2	2
 Engine.computed	2	2
 Engine.conducts	3	2
 Engine.domain	30	4
+Engine.draws	4	2
 Engine.evaluate!	7	6
 Engine.factorize!	2	1
 Engine.impedance!	3	2
@@ -74,6 +75,7 @@ Engine.reflection	2	2
 Engine.roots!	2	1
 Engine.screened	2	2
 Engine.series!	2	2
+Engine.sobol	2	1
 Engine.sources	2	2
 Engine.unknowns	2	2
 Engine.Γx	10	6
@@ -86,3 +88,8 @@ LineModels.fortescue	2	2
 LineModels.singlepoint	2	2
 LineModels.transposed	3	3
 Materials.resistivity	2	2
+ParametricInputs.assigned	2	1
+ParametricInputs.point	2	2
+ParametricInputs.points	4	2
+ParametricInputs.symbols	3	1
+ParametricInputs.targets	3	1

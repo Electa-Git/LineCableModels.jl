@@ -16,13 +16,16 @@ The extension is loaded by `using LineCableModels, HarmonicPowerModels`. It requ
 HarmonicPowerModels after 0.4.0, because that release has an extension of its own for version 0.1 of
 this package. HarmonicPowerModels requires Julia 1.13.4 or later.
 
-Both packages export the names `impedance` and `terminals`, with different meanings. In a session
-with both packages, import the one that you call:
+Both packages export the names `impedance`, `limits` and `terminals`, with different meanings. In a
+session with both packages, import the one that you call:
 
 ```julia
 using LineCableModels, HarmonicPowerModels
 using LineCableModels: impedance
 ```
+
+In a block of `@parametric`, `limits` is that of this package and does not have to be imported, as
+described in [Parametric studies](parametric.md).
 
 ## Uncertain parameters and cable
 

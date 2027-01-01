@@ -82,6 +82,16 @@ wires and rectangular strands laid on helices. The axial magnetic field of the h
 is included in the self and mutual impedances of the laid conductors. With a Makie backend
 loaded, designs, their equivalents and systems are drawn by `plot`.
 
+### Parametric studies
+
+A study of several cases is written as one problem. In a block of the macro `@parametric`, a value is
+followed by its limits, as in `t = 8.0e-3 in percent(-5, 10)`, or replaced by a list, as in
+`rho in [10, 100, 1000]`. The formulas are varied in the same way in a block of `@formulation`.
+The call of `compute` is that of one problem. It computes the combinations of the values, random
+values between the limits, or the standard deviation that follows from the limits. The results
+are an array with the inputs and the formulas of each result. The share of each input in the
+variance of a result is returned by `sobol`.
+
 ### Extension of the engine
 
 A formula is a type of its family, such as `EarthReturn.Formula{:carson1926}`, with its options
