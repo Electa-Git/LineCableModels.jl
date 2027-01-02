@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# List the maintained inputs and the pages created by Documenter.
+# List the maintained inputs and the pages created by Documenter. A new file counts before it is added to Git.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 reports=${1:?Provide the report directory}
@@ -18,7 +18,7 @@ while IFS= read -r -d '' file; do
             test -f "$file"
             printf '%s\n' "$file" >> "$source_files" ;;
     esac
-done < <(git ls-files -z)
+done < <(git ls-files -z --cached --others --exclude-standard)
 test -s "$source_files"
 test -s docs/build/index.html
 test -d docs/src/examples

@@ -2,21 +2,20 @@
     LineCableModels.Engine.EarthProperties
 
 Compute the resistivity, relative permittivity and relative permeability of the earth
-layers, and their equivalent earth.
+layers.
 
-A soil law, in the slot `earth_properties`, is the expression of the resistivity
-``\\rho(f)`` \\[Ω·m\\] and the relative permittivity ``\\varepsilon_r(f)``
+A constitutive relation of the soil, in the slot `earth_properties`, expresses the
+resistivity ``\\rho(f)`` \\[Ω·m\\] and the relative permittivity ``\\varepsilon_r(f)``
 \\[dimensionless\\] of one earth layer at the frequency ``f`` \\[Hz\\]. They depend on the
 resistivity ``\\rho_\\mathrm{low}`` \\[Ω·m\\] of the layer and its conductivity
 ``\\sigma_\\mathrm{low} = 1 / \\rho_\\mathrm{low}`` \\[S/m\\], and
-``\\rho(f) = 1 / \\sigma(f)`` unless the law defines it otherwise. The described layer has
-the relative permeability and the thickness of `layer`. The constant ``\\varepsilon_0`` is
-[`ε₀`](@ref).
-
-By a model of the equivalent earth, in the slot `equivalent_earth`, the layers below the air
-are reduced to one medium. The layers are those described by the law at the frequency. A
-model applied to a problem and a law, `model(problem, law)`, returns the equivalent earth at
-each frequency of the problem.
+``\\rho(f) = 1 / \\sigma(f)`` unless the relation defines it otherwise. A relation takes the
+electrical properties of the layer, an [`Electric`](@ref), and returns them with this
+resistivity and this relative permittivity. The returned loss tangent is zero, because
+``\\sigma(f)`` contains the polarization loss. The relation `:constant` leaves that loss out.
+The constant ``\\varepsilon_0`` is [`ε₀`](@ref).
+The layers that a relation describes are reduced to one medium by a model of
+[`EquivalentEarth`](@ref LineCableModels.Engine.EquivalentEarth).
 
 The equations of the formula `:id` and its callables are documented in the docstring of
 `Formula(Val(:id))`.
@@ -24,30 +23,30 @@ The equations of the formula `:id` and its callables are documented in the docst
 module EarthProperties
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ...Commons: defaults, validate
-using ...Commons: FormulationOptions, nominal
-using ..Engine: AbstractEarthProperties, admittivity, ε₀, μ₀, LineParametersProblem
+import ...Commons: defaults
+using ...Commons: FormulationOptions
+using ..Engine: AbstractFormula, ε₀
 import ..Engine: domain
-using ...Earth: EarthLayer, EquivalentEarthLayer, EarthModel
-using IntervalSets: (..)
+using ...Materials: Electric
+using IntervalSets: (..), Interval, OpenInterval
 
 export Formula, FORMULAS
 
 "Identifiers of the earth-properties formulas."
 const FORMULAS = (
-    :constant, :bottommost, :alipio2014, :cigre2019, :datsios2019, :longmire1975,
-    :messier1985, :portela1999, :scott1967, :visacro1987, :visacro2012, :martins2020, :xue2021)
+    :constant, :lossy, :alipio2014, :cigre2019, :datsios2019, :longmire1975,
+    :messier1985, :portela1999, :scott1967, :visacro1987, :visacro2012)
 
 """
 $(TYPEDEF)
 
-Represent a law of the properties of an earth layer, or a model of the equivalent earth.
-Its options form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula
-identifier. Formulas of one identifier are equal when their options are equal.
+Represent a relation for the frequency-dependent properties of an earth layer. Its options
+form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula identifier.
+Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractEarthProperties
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}
@@ -78,14 +77,8 @@ Build the formula named by `ID` with its declared defaults and supplied options.
 """
 Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID}; kw...))
 
-# An identifier without a formula has no defaults.
-function defaults(::Type{Formula{ID}}) where {ID}
-    throw(ArgumentError(
-        "unknown earth-properties formula :$ID; the formulas are $FORMULAS"))
-end
-
 include("constant.jl")
-include("bottommost.jl")
+include("lossy.jl")
 include("alipio2014.jl")
 include("cigre2019.jl")
 include("datsios2019.jl")
@@ -95,55 +88,5 @@ include("portela1999.jl")
 include("scott1967.jl")
 include("visacro1987.jl")
 include("visacro2012.jl")
-include("martins2020.jl")
-include("xue2021.jl")
-
-# A model reduces the layers below the air, as the law describes them, at every frequency of
-# the problem.
-function (model::Formula)(problem::LineParametersProblem, law::Formula)
-    return [model(map(layer -> law(layer, f), Base.tail(problem.earth.layers)), f)
-            for f in problem.frequencies]
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Warn once when the medium computed by a model of the equivalent earth has a resistivity that
-is not positive at some frequency. The models hold for overhead conductors.
-
-# Arguments
-
-- `earth`: the computed medium at each frequency.
-- `formula`: the model of the slot `equivalent_earth` that computed `earth`.
-- `frequencies`: the frequency of each medium \\[Hz\\].
-
-# Returns
-
-- `earth`, unchanged.
-"""
-function validate(earth::AbstractVector{<:EquivalentEarthLayer}, formula::Formula{ID},
-        frequencies::AbstractVector{<:Real}) where {ID}
-    negative = findall(layer -> nominal(layer.rho) <= 0, earth)
-    isempty(negative) ||
-        @warn "the equivalent earth of :$ID has a resistivity that is not " *
-              "positive at $(length(negative)) of $(length(earth)) frequencies, " *
-              "from $(nominal(frequencies[first(negative)])) Hz to " *
-              "$(nominal(frequencies[last(negative)])) Hz; the models of the " *
-              "equivalent earth hold for overhead conductors, and the results " *
-              "may be nonphysical"
-    return earth
-end
-
-# A law describes a layer, and a model reduces the described layers of an earth model to one.
-validate(formula::Formula{:constant}, ::Type{EarthLayer}) = formula
-validate(formula::Formula{:bottommost}, ::Type{EarthModel}) = formula
-function validate(formula::Formula{ID}, ::Type{EarthLayer}) where {ID}
-    throw(DomainError(formula,
-        "the earth-properties formula :$ID describes no layer; a model of the equivalent earth belongs in the slot equivalent_earth"))
-end
-function validate(formula::Formula{ID}, ::Type{EarthModel}) where {ID}
-    throw(DomainError(formula,
-        "the earth-properties formula :$ID reduces no earth model; a law belongs in the slot earth_properties"))
-end
 
 end

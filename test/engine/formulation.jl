@@ -28,9 +28,10 @@ end
                     (:shunt, Engine.Shunt, (:series,)),
                     (:resistivity, Engine.Resistivity, (:linear,)),
                     (:earth_properties, Engine.EarthProperties,
-                        (:constant, :alipio2014, :cigre2019, :datsios2019, :longmire1975,
+                        (:constant, :lossy, :alipio2014,
+                            :cigre2019, :datsios2019, :longmire1975,
                             :messier1985, :portela1999, :scott1967, :visacro1987, :visacro2012)),
-                    (:equivalent_earth, Engine.EarthProperties,
+                    (:equivalent_earth, Engine.EquivalentEarth,
                         (:bottommost, :martins2020, :xue2021)))),
             (FEM,
                 (
@@ -39,9 +40,10 @@ end
                     (:semicon_admittance, Engine.SemiconAdmittance, (:lossless, :lossy)),
                     (:resistivity, Engine.Resistivity, (:linear,)),
                     (:earth_properties, Engine.EarthProperties,
-                        (:constant, :alipio2014, :cigre2019, :datsios2019, :longmire1975,
+                        (:constant, :lossy, :alipio2014,
+                            :cigre2019, :datsios2019, :longmire1975,
                             :messier1985, :portela1999, :scott1967, :visacro1987, :visacro2012)),
-                    (:equivalent_earth, Engine.EarthProperties,
+                    (:equivalent_earth, Engine.EquivalentEarth,
                         (:bottommost, :martins2020, :xue2021)))))
             for (slot, Family, identifiers) in slots, id in identifiers
 
@@ -56,28 +58,30 @@ end
             end
         end
         section = (integral = (rtol = 1e-10,),)
-        law = Engine.EarthReturn.Formula(Val(:martins2026); section...)
+        relation = Engine.EarthReturn.Formula(Val(:martins2026); section...)
         formulation = CoaxialFormulation(; earth_impedance = :martins2026 => section,
             earth_admittance = :martins2026 => section)
-        @test formulation == CoaxialFormulation(; earth_impedance = law,
-            earth_admittance = law)
+        @test formulation == CoaxialFormulation(; earth_impedance = relation,
+            earth_admittance = relation)
         @test formulation.earth_impedance.earth.options.integral.rtol == 1e-10
         @test formulation.earth_admittance.earth.options.integral.rtol == 1e-10
     end
 
     @testset "unknown formula identifiers name the available formulas" begin
-        for (constructor, slot, Family) in (
-            (CoaxialFormulation, :internal_impedance, Engine.InternalImpedance),
-            (CoaxialFormulation, :insulation_impedance, Engine.InsulationImpedance),
-            (CoaxialFormulation, :insulation_admittance, Engine.InsulationAdmittance),
-            (CoaxialFormulation, :semicon_admittance, Engine.SemiconAdmittance),
-            (CoaxialFormulation, :shunt, Engine.Shunt),
-            (CoaxialFormulation, :earth_properties, Engine.EarthProperties),
-            (FEM, :insulation_admittance, Engine.InsulationAdmittance))
-            @test_throws ArgumentError LineCableModels.select(constructor, Val(slot), :unknown)
-            @test_throws "formula :unknown; the formulas are $(Family.FORMULAS)" LineCableModels.select(
-                constructor, Val(slot), :unknown)
+        # The slots of a formula, and their families, read from the formulations.
+        for constructor in (CoaxialFormulation, FEM), slot in fieldnames(constructor)
+
+            Formula = typeintersect(
+                fieldtype(constructor, slot), LineCableModels.AbstractFormula)
+            Formula === Union{} && continue
+            Family = parentmodule(Formula)
+            @test_throws ArgumentError constructor(; slot => :unknown)
+            @test_throws "formula :unknown; the formulas are $(Family.FORMULAS)" constructor(;
+                slot => :unknown)
         end
+        # The type of a built formula, with its options, is no identifier.
+        @test_throws MethodError LineCableModels.defaults(
+            typeof(CoaxialFormulation().equivalent_earth))
     end
 
     @testset "a backend runs each formulation type" begin
@@ -98,8 +102,6 @@ end
             Engine.EarthReturn.Formula(Val(:martins2026)), Engine.Shunt.Formula(Val(:series)),
             Engine.Resistivity.Formula(Val(:linear)),
             Engine.EarthProperties.Formula(Val(:constant)))
-        @test (formulation.options.bundle, formulation.options.kron,
-            formulation.options.transposition) === (true, true, false)
         @test formulation.earth_impedance.air.options.Γ === ()
         # A formula of one identifier in both earth slots is one formula.
         section = (integral = (rtol = 1e-10,),)
@@ -116,7 +118,7 @@ end
             formulation.earth_impedance,
             (air = other, earth = other, mixed = other), formulation.shunt,
             formulation.resistivity, formulation.earth_properties, formulation.equivalent_earth,
-            formulation.modes, formulation.options)
+            formulation.modes)
         @test_throws "two different :martins2026 formulas" CoaxialFormulation(;
             earth_impedance = :martins2026 => section)
         @test_throws DomainError CoaxialFormulation(; earth_impedance = :declared)
@@ -145,10 +147,11 @@ end
         @test CoaxialFormulation(; earth_impedance = :default => section,
             earth_admittance = :default => section) === shared
         @test CoaxialFormulation(; earth_admittance = ideal) === beside
-        # A law describes a layer, and a model reduces a stack.
-        @test_throws "describes no layer" CoaxialFormulation(;
+        # A relation describes a layer, and a model reduces the layers: each slot takes the
+        # formulas of its own family.
+        @test_throws "unknown EarthProperties formula :bottommost" CoaxialFormulation(;
             earth_properties = :bottommost)
-        @test_throws "reduces no earth model" CoaxialFormulation(;
+        @test_throws "unknown EquivalentEarth formula :constant" CoaxialFormulation(;
             equivalent_earth = :constant)
         # A formula that reads the longitudinal wavenumber takes the prescribed one as its
         # option: none, one value, or a medium as an earth layer.
@@ -156,45 +159,48 @@ end
             earth_admittance = :martins2026 => (; Γ))
         @test prescribed(1.0e-3im).earth_impedance.air.options.Γ === complex(0.0, 1.0e-3)
         @test prescribed(1).earth_admittance.earth.options.Γ === complex(1.0)
-        @test prescribed(EarthLayer(Inf, 1, 1)).earth_admittance.mixed.options.Γ ===
-              EarthLayer(Inf, 1.0, 1.0)
+        @test prescribed(EarthLayer(electric = (; rho = Inf))).earth_admittance.mixed.options.Γ ===
+              EarthLayer(electric = (; rho = Inf))
         @test prescribed(1.0e-3im) === prescribed(1.0e-3im)
-        @test prescribed(EarthLayer(100, 10, 1)) ===
-              prescribed(EarthLayer(100.0, 10.0, 1.0))
+        @test prescribed(EarthLayer(electric = (; rho = 100, eps_r = 10))) ===
+              prescribed(EarthLayer(electric = (; rho = 100.0, eps_r = 10.0)))
         @test_throws DomainError prescribed(complex(Inf))
         @test_throws MethodError prescribed((Inf, 1.0, 1.0))
         @test_throws MethodError prescribed([0.1im])
-        # `source_wavenumber` gives the prescription of each formula and formulation. A formula that does not
-        # read the longitudinal wavenumber prescribes none, and the prescription of a
-        # formulation is that of its earth formulas.
-        @test Engine.source_wavenumber(prescribed(1.0e-3im).earth_impedance.air) ===
+        # `Γx` gives the longitudinal wavenumber that each formula and formulation prescribes.
+        # That of a formulation is that of its earth formulas with the option `Γ`, and zero
+        # where none has it.
+        @test Engine.Γx(prescribed(1.0e-3im).earth_impedance.air) ===
               complex(0.0, 1.0e-3)
-        @test Engine.source_wavenumber(prescribed(1.0e-3im)) === complex(0.0, 1.0e-3)
-        @test Engine.source_wavenumber(prescribed(EarthLayer(Inf, 1, 1))) ===
-              EarthLayer(Inf, 1.0, 1.0)
-        @test Engine.source_wavenumber(CoaxialFormulation()) === ()
-        @test Engine.source_wavenumber(CoaxialFormulation().earth_impedance.air) === ()
-        # A formula that does not read the longitudinal wavenumber, here the ideal earth of the
-        # admittance, takes part in no prescription.
-        @test Engine.source_wavenumber(CoaxialFormulation(;
+        @test Engine.Γx(prescribed(1.0e-3im)) === complex(0.0, 1.0e-3)
+        @test Engine.Γx(prescribed(EarthLayer(electric = (; rho = Inf)))) ===
+              EarthLayer(electric = (; rho = Inf))
+        @test Engine.Γx(CoaxialFormulation()) === ()
+        @test Engine.Γx(CoaxialFormulation().earth_impedance.air) === ()
+        @test Engine.Γx(CoaxialFormulation(;
+            earth_impedance = :carson1926, earth_admittance = :ideal)) === 0
+        # A formula that does not depend on the longitudinal wavenumber, here the ideal earth of
+        # the admittance, leaves the Γx of the formulation as it is.
+        @test Engine.Γx(CoaxialFormulation(; earth_admittance = :ideal)) === ()
+        @test Engine.Γx(CoaxialFormulation(;
             earth_impedance = :xue2018 => (Γ = 2.0e-3im,), earth_admittance = :ideal)) ===
               complex(0.0, 2.0e-3)
-        @test Engine.source_wavenumber(FEM(; Γ = 1.0e-3im)) === complex(0.0, 1.0e-3)
-        @test Engine.source_wavenumber(FEM()) === ()
+        @test Engine.Γx(FEM(; Γ = 1.0e-3im)) === complex(0.0, 1.0e-3)
+        @test Engine.Γx(FEM()) === ()
         # The order of each formula that has the option is a nonnegative integer.
         @testset "the order of :$id" for (slot, id) in
-                                         ((:internal_impedance, :schelkunoff1934),
-            (:insulation_impedance, :ametani1980), (:shunt, :series))
-            @test_throws "the option order must be a nonnegative integer" CoaxialFormulation(;
+                                         (
+            (:internal_impedance, :schelkunoff1934), (:shunt, :series))
+            @test_throws "the option order must be in 0:" CoaxialFormulation(;
                 slot => id => (order = -1,))
         end
         # A formulation called in the form of a formula has no method: it is no formula.
-        @test_throws MethodError Engine.to_buffer!(CoaxialFormulation(), (;), nothing,
-            nothing, 0.0im)
+        @test_throws MethodError CoaxialFormulation()(Val(:Z), 1, 1, (;), nothing, (;),
+            0.0im)
         @test_throws MethodError Engine.initialize_buffers(FEM(), nothing, (;))
         # The formulation has no wavenumber of its own, and neither has a formula that reads
         # none.
-        @test_throws "unknown options (:Γ,)" CoaxialFormulation(; Γ = 1.0e-3im)
+        @test_throws MethodError CoaxialFormulation(; Γ = 1.0e-3im)
         @test_throws "unknown options (:Γ,)" CoaxialFormulation(;
             earth_admittance = :ideal => (Γ = 1.0e-3im,))
         # The earth formulas of one formulation prescribe the same wavenumber.
@@ -225,12 +231,15 @@ end
         @test FEM(; insulation_admittance = :default, semicon_admittance = :default,
             resistivity = :default, earth_properties = :default,
             equivalent_earth = :default) === fem
-        @test_throws "describes no layer" FEM(; earth_properties = :bottommost)
+        @test_throws "unknown EarthProperties formula :bottommost" FEM(;
+            earth_properties = :bottommost)
         @test FEM(; equivalent_earth = :bottommost) === fem
-        @test_throws "reduces no earth model" FEM(; equivalent_earth = :constant)
+        @test_throws "unknown EquivalentEarth formula :constant" FEM(;
+            equivalent_earth = :constant)
         for material in
-            (Material(:insulator, 1.0e14, 2.3), Material(:semicon, 1000.0, 1000.0),
-            Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393))
+            (Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3)),
+            Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0)),
+            Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393)))
             @test Engine.admittivity(FEM(), material, 50.0, 70.0) ==
                   Engine.admittivity(CoaxialFormulation(), material, 50.0, 70.0)
         end
@@ -238,7 +247,8 @@ end
         # or a medium, as theirs does.
         @test fem.options.Γ === ()
         @test FEM(; Γ = 1.0e-3im).options.Γ === complex(0.0, 1.0e-3)
-        @test FEM(; Γ = EarthLayer(Inf, 1, 1)).options.Γ === EarthLayer(Inf, 1, 1)
+        @test FEM(; Γ = EarthLayer(electric = (; rho = Inf))).options.Γ ===
+              EarthLayer(electric = (; rho = Inf))
         @test_throws MethodError FEM(; Γ = [0.1im])
         # The slot `modes` is none by default. A formula there enters the formulas.
         @test fem.modes === ()
@@ -246,33 +256,35 @@ end
         @test modal.modes === Engine.Modes.Formula(Val(:fan2009))
         @test modal.formulas === (fem.formulas..., modal.modes)
         @test modal === FEM(; modes = Engine.Modes.Formula(Val(:fan2009)))
-        @test_throws "unknown formula of the modes :nope" FEM(; modes = :nope)
+        @test_throws "unknown Modes formula :nope" FEM(; modes = :nope)
         @test_throws DomainError FEM(; Γ = complex(NaN))
     end
 
     @testset "the admittivity of a medium in one home" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
-        semicon = Material(:semicon, 1000.0, 1000.0)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator;
+            electric = (; rho = 1.0e14, eps_r = 2.3, tan_delta = 1.0e-3))
+        semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
         s = complex(0.0, 2π * 50.0)
         # The air, an earth layer, an equivalent earth of negative permittivity and a metal.
         for (rho, eps_r) in
             ((Inf, 1.0), (100.0, 10.0), (62.05, -48961.76), (1.7241e-8, 1.0))
             @test Engine.admittivity(rho, eps_r, s) === inv(rho) + s * (Engine.ε₀ * eps_r)
         end
-        layer = EarthLayer(100.0, 10.0, 1.0, 5.0)
-        @test Engine.admittivity(layer, s) === Engine.admittivity(layer.rho, layer.eps_r, s)
+        layer = EarthLayer(electric = (; rho = 100.0, eps_r = 10.0), thickness = 5.0)
+        @test Engine.admittivity(layer, s) ===
+              Engine.admittivity(layer.electric.ρ, layer.electric.εᵣ, s)
         for formulation in (CoaxialFormulation(), FEM())
-            ρ = formulation.resistivity(copper, 70.0)
+            ρ = formulation.resistivity(copper.electric, 70.0)
             for f in (0.0, 50.0, 1.0e6)
                 κ = Engine.admittivity(formulation, copper, f, 70.0)
-                @test κ === Engine.admittivity(ρ, copper.eps_r, complex(0.0, 2π * f))
+                @test κ === Engine.admittivity(ρ, copper.electric.εᵣ, complex(0.0, 2π * f))
                 @test real(κ) === inv(ρ)
                 for θ in (20.0, 90.0)
                     @test Engine.admittivity(formulation, polymer, f, θ) ===
-                          formulation.insulation_admittance(polymer, f)
+                          formulation.insulation_admittance(polymer.electric, f)
                     @test Engine.admittivity(formulation, semicon, f, θ) ===
-                          formulation.semicon_admittance(semicon, f)
+                          formulation.semicon_admittance(semicon.electric, f)
                 end
             end
             @test Engine.admittivity(formulation, copper, 0.0, 70.0) === complex(inv(ρ))
@@ -293,9 +305,10 @@ end
         @test (@formulation begin
             earth_impedance = @air :gary1976 @earth :saad1996 @mixed :lucca1994
             earth_admittance = :ideal
-            transposition = true
+            insulation_admittance = :lossy
         end) === CoaxialFormulation(;
-            earth_impedance = selection, earth_admittance = :ideal, transposition = true)
+            earth_impedance = selection, earth_admittance = :ideal,
+            insulation_admittance = :lossy)
         @test (@formulation begin
             earth_impedance = @mixed :lucca1994 @air :gary1976 @earth :saad1996
         end) === CoaxialFormulation(; earth_impedance = selection)
@@ -318,7 +331,7 @@ end
         end) === FEM(; earth_properties = :alipio2014, Γ = 1e-3im)
         @test (@formulation begin end) === CoaxialFormulation()
 
-        @test_throws "unknown options (:pipe,)" @formulation begin
+        @test_throws MethodError @formulation begin
             pipe = :none
         end
         @test_throws "unknown options (:earth_impedance,)" @formulation FEM begin
@@ -327,10 +340,10 @@ end
         @test (@formulation begin
             earth_impedance = @air :gary1976 @earth :saad1996 @mixed :lucca1994
             earth_admittance = :ideal
-            transposition = true
+            insulation_admittance = :lossy
         end) === CoaxialFormulation(;
             earth_impedance = (air = :gary1976, earth = :saad1996, mixed = :lucca1994),
-            earth_admittance = :ideal, transposition = true)
+            earth_admittance = :ideal, insulation_admittance = :lossy)
         @test_throws "the earth slots hold two different :martins2026 formulas" @formulation begin
             earth_impedance = @air :martins2026 => section
         end
@@ -340,45 +353,46 @@ end
     end
 
     @testset "two terminals in contact are refused before computation" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+        screen = Terminal(:screen,
+            Solid(:screen_metal, Tubular(10.0e-3, 11.0e-3), copper))
         design = build(CableDesign, "contact",
-            Terminal(:core, Region(:core_metal, Circular(10.0e-3), copper)),
-            Terminal(:screen, Region(:screen_metal, Tubular(10.0e-3, 11.0e-3), copper)),
-            Region(:insulation, Offset(2.0e-3), polymer))
+            Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper)), screen,
+            Solid(:insulation, offset(screen, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :screen => 2]], id = "contact", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+            connections = [[:core => 1, :screen => 2]], id = "contact")
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         @test_throws ArgumentError compute(problem, CoaxialFormulation())
         @test_throws "the terminals :core and :screen are in contact with no dielectric between them" compute(
             problem, CoaxialFormulation())
     end
 
     @testset "two terminals with a dielectric between them compute" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+        screen = Terminal(:screen,
+            Solid(:screen_metal, Tubular(10.0e-3 + 1.0e-6, 11.0e-3 + 1.0e-6), copper))
         design = build(CableDesign, "gap",
-            Terminal(:core, Region(:core_metal, Circular(10.0e-3), copper)),
-            Region(:core_insulation, Tubular(10.0e-3, 10.0e-3 + 1.0e-6), polymer),
-            Terminal(:screen,
-                Region(:screen_metal, Tubular(10.0e-3 + 1.0e-6, 11.0e-3 + 1.0e-6), copper)),
-            Region(:insulation, Offset(2.0e-3), polymer))
+            Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper)),
+            Solid(:core_insulation, Tubular(10.0e-3, 10.0e-3 + 1.0e-6), polymer),
+            screen, Solid(:insulation, offset(screen, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :screen => 2]], id = "gap", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+            connections = [[:core => 1, :screen => 2]], id = "gap")
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         result = compute(problem, CoaxialFormulation())
         @test all(isfinite, result.Z)
         @test all(isfinite, result.Y)
     end
 
     @testset "the finite-element computation needs the Gmsh extension" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         wire = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+            connections = [[:core => 1], [:core => 2]], id = "two_wires")
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         @test_throws "using Gmsh, GetDP_jll" compute(problem, FEM())
     end
 end

@@ -1,6 +1,7 @@
 name: FEM
-# The tests that mesh and solve, when a file that they read changes. They take one to two hours on each
-# system, so a change of this file alone does not start them: run the workflow by hand.
+# The tests that mesh and solve, when a file that they read changes. Linux runs all of them. The other systems solve four
+# small reference systems, which shows that their Gmsh and GetDP run and give the same answer.
+# A change of this file alone does not start them: run the workflow by hand.
 on:
   push:
     branches:
@@ -24,15 +25,18 @@ on:
       - '!test/references/**/*.md'
       - 'test/gmsh/**'
   workflow_dispatch:
+# A new push to a pull request cancels the run of the push before it. Every other run goes to its end.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   fem:
     if: ${{ !github.event.pull_request.draft }}
     name: FEM - Julia 1.12 - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -41,7 +45,7 @@ jobs:
       actions: write
       contents: read
     env: # The test files that mesh and solve, alone. CI.yml runs every other test file.
-      LINECABLEMODELS_FEM: 'true'
+      LINECABLEMODELS_FEM: ${{ matrix.os == 'ubuntu-latest' && 'true' || 'small' }}
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3

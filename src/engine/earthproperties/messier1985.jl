@@ -2,7 +2,7 @@
     Formula(Val(:messier1985); options...)
 
 Conductivity and relative permittivity of an earth layer as functions of the frequency, by
-the square-root law of Messier [Messier1985](@cite).
+the square-root relations of Messier [Messier1985](@cite).
 
 The relative permittivity and the conductivity of the layer at the frequency ``f`` are
 
@@ -28,48 +28,26 @@ A computation warns outside 100 Hz to 1 MHz [Messier1985, Pascoalato2022](@cite)
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(electric, f)` returns the electrical properties described by the relation at `f`.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:messier1985})
 
-defaults(::Type{Formula{:messier1985}}) = (epsilon_high = 8.0,)
+function defaults(::Type{Formula{:messier1985}})
+    (epsilon_high = (
+        default = 8.0, range = Interval{:closed, :open}(0.0, Inf)),)
+end
 domain(::Formula{:messier1985}) = (frequencies = 100.0 .. 1.0e6,)
 
-validate(formula::Formula{:messier1985}, ::Type{EarthLayer}) = formula
-
-function (formula::Formula{:messier1985})(layer::EarthLayer{T}, f::T) where {T <: Real}
+function (formula::Formula{:messier1985})(electric::Electric{T}, f::T) where {T <: Real}
     ε_high = convert(T, formula.options.epsilon_high)
-    σ_low = inv(layer.rho)
+    σ_low = inv(electric.ρ)
     ε_r = ε_high +
           sqrt(σ_low * ε_high / (convert(T, π) * f * convert(T, ε₀)))
     σ = σ_low + sqrt(convert(T, 4) * convert(T, π) * f * σ_low *
                      convert(T, ε₀) * ε_high)
     ρ = inv(σ)
-    return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the law.
-
-# Arguments
-
-- `options`: options of `Formula{:messier1985}`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for a negative `epsilon_high`.
-"""
-function validate(options::FormulationOptions{Formula{:messier1985}})
-    options.epsilon_high >= 0 || throw(ArgumentError(
-        "Messier epsilon_high must be nonnegative for the real square roots"))
-    return options
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

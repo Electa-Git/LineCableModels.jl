@@ -2,7 +2,6 @@ function geometry_entities(path)
     points = Dict{Int, NTuple{3, Float64}}()
     entities = Dict(name => Dict{Int, Vector{Int}}()
     for name in ("Line", "Circle", "Curve Loop", "Plane Surface"))
-    patches = 0
     for line in eachline(path)
         entity = match(r"^(Point|Line|Circle|Curve Loop|Plane Surface)\((\d+)\)\s*=\s*\{([^}]*)\};", line)
         if entity !== nothing
@@ -14,64 +13,48 @@ function geometry_entities(path)
                 entities[name][parse(Int, tag)] = parse.(Int, values)
             end
         end
-        count = match(r"^FEMAnnularPatches = (\d+);", line)
-        count === nothing || (patches = parse(Int, count[1]))
     end
-    return (; points, entities, patches)
+    return (; points, entities)
 end
 
 @testset "Gmsh geometry" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
     Geometry, FieldModel = extension.Geometry, extension.FieldModel
-    Strand, Solid = extension.Strand, extension.Solid
     options = ComputationOptions(GmshBackend, FEM)
     @testset "the circle rule counts segments" begin
         for (τ, count) in ((1e-3, 96), (1e-2, 48), (1e-4, 384), (2.0, 12))
             @test extension.segments(τ) == count
         end
     end
-    @testset "the mesh parameters of round, annular and strip sections" begin
+    @testset "the mesh parameters of round, annular and cornered sections" begin
         dimension = LineCableModels.BaseGeometry.dimension
         controls = merge(options.overrides, (ConductorThicknessElements = 3,))
         for (x, radius) in ((LineCableModels.Elliptic(3.0e-3, 2.0e-3), 2.0e-3^2 / 3.0e-3),
             (LineCableModels.Elliptic(9.0e-3, 3.0e-3), 1.0e-3),
             (LineCableModels.Elliptic(3.0e-3, 3.0e-3), 3.0e-3), (Circular(2.0e-3), 2.0e-3))
-            for (construction, target) in ((Solid(), radius / 5), (Strand(), radius))
-                s = @inferred extension.section(x, x, construction, controls)
-                @test s.target ≈ target atol = 1e-15
-                @test s.width ≈ radius atol = 1e-15
-                @test (s.divisions, s.fraction, s.depth) == (5, 0.5, 0)
-            end
+            s = @inferred extension.section(x, x, controls)
+            @test s.h ≈ radius atol = 1e-15
+            @test s.width ≈ radius atol = 1e-15
+            @test (s.divisions, s.fraction, s.depth) == (5, 0.5, 0)
         end
         annulus = Tubular(1.0e-3, 3.0e-3)
-        for construction in (Solid(), Strand())
-            s = @inferred extension.section(annulus, annulus, construction, controls)
-            @test s.target ≈ 1.0e-3 rtol = 1e-12
-            @test s.width ≈ 2.0e-3 rtol = 1e-12
-            @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
-        end
-        # The insulated wire's layer, 1 mm thick at the radius 43.5 mm, region 2 of its model.
-        insulated = FieldModel(Dict(REFERENCES)["two_insulated_wires"], FEM())
-        for (patches, τ, target) in ((0, 1e-3, 0.5e-3), (1, 1e-3, 2π * 43.5e-3 / 96),
-            (1, 1e-2, 2π * 43.5e-3 / 48))
-            override = (ThinLayerStrips = patches, ConductorGeometryTolerance = τ)
-            s = extension.section(insulated, 2, merge(controls, override))
-            @test s.target ≈ target rtol = 1e-12
-            @test s.width ≈ 1.0e-3 rtol = 1e-12
-            @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
-        end
-        band = LineCableModels.resolve(Rectangular(4.0e-3, 2.0e-3), Offset(0.5e-3))
+        s = @inferred extension.section(annulus, annulus, controls)
+        @test s.h ≈ 1.0e-3 rtol = 1e-12
+        @test s.width ≈ 2.0e-3 rtol = 1e-12
+        @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
+        band = offset(Rectangular(4.0e-3, 2.0e-3), 0.5e-3)
         fill = LineCableModels.PerforatedShape(band,
             LineCableModels.AbstractShape{Float64}[Circular(0.2e-3, Placement(0, 1.25e-3))])
         for shape in (band, fill)
-            s = @inferred extension.section(Offset(0.5e-3), shape, Solid(), controls)
-            @test s.target ≈ 0.25e-3 rtol = 1e-12
+            s = @inferred extension.section(shape, shape, controls)
+            @test s.h ≈ 0.25e-3 rtol = 1e-12
             @test s.width ≈ 0.5e-3 rtol = 1e-12
             @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
         end
-        # A strip's target reads its declared sides, and its width the `dimension` of
-        # `resolve(at, x)`. The band's outer is 1 mm across, the band 0.5 mm thick. At the
-        # placement 1.2 m away, the rectangle's `dimension` is 2.9e-15 m off its 2 mm.
+        # The size h reads the sides of `resolve(at, x)`, and the width the `dimension`
+        # of that shape. At the placement 1.2 m away, the rectangle's `dimension` is
+        # 2.9e-15 m off its 2 mm. The band is a layer by its two outlines, as above, however
+        # it is declared.
         sector = LineCableModels.SectorShaped(2.0e-3, 5.0e-3, π / 3, 0, 0, Placement(0, 0))
         polygon = LineCableModels.Polygonal([
             (0.0, 0.0), (0.004, 0.0), (0.005, 0.003), (0.002, 0.005), (-0.001, 0.003)])
@@ -79,36 +62,36 @@ end
             [(-5.0e-3, -5.0e-3), (5.0e-3, -5.0e-3), (5.0e-3, 5.0e-3), (-5.0e-3, 5.0e-3)])
         for (x, side, width) in ((Rectangular(4.0e-3, 2.0e-3), 2.0e-3, 2.0e-3),
             (sector, 3.0e-3, dimension(sector)), (square, 10.0e-3, 10.0e-3),
-            (polygon, dimension(polygon), dimension(polygon)), (band, 1.0e-3, 0.5e-3))
+            (polygon, dimension(polygon), dimension(polygon)))
             for at in (Placement(0, 0), Placement(0, 10.0), Placement(0.3, -1.2, 0.7))
                 shape = LineCableModels.resolve(at, x)
-                for (construction, n) in ((Solid(), 5), (Strand(), 2))
-                    s = @inferred extension.section(x, shape, construction, controls)
-                    @test s.target ≈ side / n rtol = 1e-12
-                    @test s.width === dimension(shape)
-                    @test s.width ≈ width atol = 1e-14
-                    @test s.depth === 0.45 * dimension(shape)
-                    @test (s.divisions, s.fraction) == (5, 0.45)
-                end
+                s = @inferred extension.section(shape, shape, controls)
+                @test s.h ≈ side / 2 rtol = 1e-12
+                @test s.width === dimension(shape)
+                @test s.width ≈ width atol = 1e-14
+                @test s.depth === 0.45 * dimension(shape)
+                @test (s.divisions, s.fraction) == (5, 0.45)
             end
         end
     end
 
-    @testset "the model data carries each region's mesh parameters" begin
+    # The measurement line of each wire is the vertical under its center up to its
+    # insulation, 1 mm thick, then the segment to the nearest point of its metal.
+    @testset "the measurement line of a wire crosses its insulation to its metal" begin
         model = FieldModel(Dict(REFERENCES)["two_insulated_wires"], FEM())
-        mktempdir() do directory
-            mkpath(joinpath(directory, "input"))
-            extension.make_getdp(directory, model, options)
-            lines = readlines(joinpath(directory, "input", "model_data.pro"))
-            for i in eachindex(model.problem.system.regions)
-                s = extension.section(model, i, options.overrides)
-                for (name, number) in
-                    (("RegionTarget", s.target), ("RegionWidth", s.width),
-                    ("RegionDivisions", s.divisions), ("RegionFraction", s.fraction))
-                    line = only(filter(startswith("$name~{$(i - 1)} = "), lines))
-                    @test parse(Float64, chop(last(split(line, " = ")))) === Float64(number)
-                end
+        gmsh.initialize()
+        try
+            geometry = build(Geometry, model, options)
+            system = model.problem.system
+            for (t, at) in enumerate(system.placements)
+                x, y = reim(geometry.targets[t].vertices)
+                radius = LineCableModels.BaseGeometry.far(boundary(system.designs[t]))
+                @test x ≈ [at.x, at.x] atol = 1e-12
+                @test y ≈ [at.y - radius, at.y - radius + 1.0e-3] atol = 1e-12
             end
+        finally
+            gmsh.model.remove()
+            gmsh.finalize()
         end
     end
 
@@ -121,29 +104,26 @@ end
             geometry = Geometry(model, options)
             @test geometry.segments == 96
             # Draw the smaller neighbor first to register its vertices on the edge.
-            neighbor = Contour(
+            neighbor = Contour([
                 Curve{Float64}[
-                Segment((2.0, 0.5), (3.0, 0.5)),
-                Segment((3.0, 0.5), (3.0, 1.5)),
-                Segment((3.0, 1.5), (2.0, 1.5)),
-                Segment((2.0, 1.5), (2.0, 0.5))],
-                Vector{Curve{Float64}}[])
-            rectangle = Contour(
+            Segment(complex(2.0, 0.5), complex(3.0, 0.5)),
+            Segment(complex(3.0, 0.5), complex(3.0, 1.5)),
+            Segment(complex(3.0, 1.5), complex(2.0, 1.5)),
+            Segment(complex(2.0, 1.5), complex(2.0, 0.5))]])
+            rectangle = Contour([
                 Curve{Float64}[
-                Segment((0.0, 0.0), (2.0, 0.0)),
-                Segment((2.0, 0.0), (2.0, 2.0)),
-                Segment((2.0, 2.0), (0.0, 2.0)),
-                Segment((0.0, 2.0), (0.0, 0.0))],
-                Vector{Curve{Float64}}[])
-            neighbor = draw(geometry, neighbor.outer)
-            rectangle = draw(geometry, rectangle.outer)
+            Segment(complex(0.0, 0.0), complex(2.0, 0.0)),
+            Segment(complex(2.0, 0.0), complex(2.0, 2.0)),
+            Segment(complex(2.0, 2.0), complex(0.0, 2.0)),
+            Segment(complex(0.0, 2.0), complex(0.0, 0.0))]])
+            neighbor = draw(geometry, first(neighbor.paths))
+            rectangle = draw(geometry, first(rectangle.paths))
             @test length(rectangle.curves) == 6
             @test length(intersect(abs.(rectangle.curves), abs.(neighbor.curves))) == 1
-            @test Set(minmax(geometry.positions[p], geometry.positions[q])
+            @test Set(minmax(imag(geometry.positions[p]), imag(geometry.positions[q]))
             for (p, q) in keys(geometry.lines)
-            if geometry.positions[p][1] == geometry.positions[q][1] == 2.0) ==
-                  Set([((2.0, 0.0), (2.0, 0.5)),
-                ((2.0, 0.5), (2.0, 1.5)), ((2.0, 1.5), (2.0, 2.0))])
+            if real(geometry.positions[p]) == real(geometry.positions[q]) == 2.0) ==
+                  Set([(0.0, 0.5), (0.5, 1.5), (1.5, 2.0)])
         finally
             gmsh.model.remove()
             gmsh.finalize()
@@ -159,29 +139,133 @@ end
         try
             gmsh.model.add("rectangles")
             geometry = Geometry(model, options)
-            neighbor = Contour(
+            neighbor = Contour([
                 Curve{Float64}[
-                Segment((2.0, 0.5), (3.0, 0.5)),
-                Segment((3.0, 0.5), (3.0, 1.5)),
-                Segment((3.0, 1.5), (2.0, 1.5)),
-                Segment((2.0, 1.5), (2.0, 0.5))],
-                Vector{Curve{Float64}}[])
-            rectangle = Contour(
+            Segment(complex(2.0, 0.5), complex(3.0, 0.5)),
+            Segment(complex(3.0, 0.5), complex(3.0, 1.5)),
+            Segment(complex(3.0, 1.5), complex(2.0, 1.5)),
+            Segment(complex(2.0, 1.5), complex(2.0, 0.5))]])
+            rectangle = Contour([
                 Curve{Float64}[
-                Segment((0.0, 0.0), (2.0, 0.0)),
-                Segment((2.0, 0.0), (2.0, 2.0)),
-                Segment((2.0, 2.0), (0.0, 2.0)),
-                Segment((0.0, 2.0), (0.0, 0.0))],
-                Vector{Curve{Float64}}[])
-            extension.cut!(geometry, rectangle)
-            extension.cut!(geometry, neighbor)
+            Segment(complex(0.0, 0.0), complex(2.0, 0.0)),
+            Segment(complex(2.0, 0.0), complex(2.0, 2.0)),
+            Segment(complex(2.0, 2.0), complex(0.0, 2.0)),
+            Segment(complex(0.0, 2.0), complex(0.0, 0.0))]])
+            extension.cut!(geometry, rectangle, Inf)
+            extension.cut!(geometry, neighbor, Inf)
             @test isempty(geometry.points)
-            rectangle = draw(geometry, rectangle.outer)
-            neighbor = draw(geometry, neighbor.outer)
+            rectangle = draw(geometry, first(rectangle.paths))
+            neighbor = draw(geometry, first(neighbor.paths))
             @test length(rectangle.curves) == 6
             @test length(intersect(abs.(rectangle.curves), abs.(neighbor.curves))) == 1
         finally
             gmsh.model.remove()
+            gmsh.finalize()
+        end
+    end
+
+    # The lowest point of the wire lies on the upper side of the insulation of the bar. The two
+    # regions beside that side, the insulation and the filler, share its two pieces.
+    #
+    # What it guards: before 279799199, a wire declared after the bar split that side in the
+    # filler alone. No field crossed the side, and Y between the wire and the bar was 20 to 60
+    # times too small, without an error.
+    @testset "a wire on a flat side splits it in both regions, $order" for order in
+                                                                           (1:2, 2:-1:1)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))
+        bar = Terminal(:bar, Solid(:bar, Rectangular(20.0e-3, 5.0e-3), copper))
+        insulated = Group(bar, Solid(:insulation, offset(bar, 1.1e-3), polymer))
+        wire = Terminal(:wire,
+            Solid(:wire, Circular(1.5e-3, Placement(4.0e-3, 5.1e-3)), copper))
+        filler = Enclosure(:filler, Circular(17.0e-3), polymer, [insulated, wire][order])
+        design = build(CableDesign, "flat", filler)
+        system = build(CableSystem, [design], [Placement(0.0, -1.0)];
+            connections = [[:bar => 1, :wire => 2]], id = "flat")
+        model = FieldModel(
+            LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies = [50.0]), FEM())
+        gmsh.initialize()
+        try
+            gmsh.option.setNumber("General.Verbosity", 0)
+            geometry = build(Geometry, model, options)
+            sides = map((:insulation, :filler)) do tag
+                i = findfirst(region -> region.tag === tag, model.regions)
+                return filter(extension.curves(geometry.surfaces[i])) do c
+                    curve = geometry.curves[c]
+                    return curve isa Segment &&
+                           imag(curve(0)) ≈ imag(curve(1)) ≈ -1 + 3.6e-3
+                end
+            end
+            @test length(first(sides)) == 2
+            @test allequal(sides)
+        finally
+            gmsh.model.remove()
+            gmsh.finalize()
+        end
+    end
+
+    # Two circles touch from outside or one inside the other, where each also has a quarter
+    # cut. At x = 50 m, the spacing of the coordinates is 7e-12 rad on the smaller circle.
+    # The chords have the size of the region, or a part of a turn of the smaller circle.
+    @testset "two circles in contact end in chords of one length, x = $x m, $side, h = $h m" for x in
+                                                                                                 (
+            0.0, 50.0),
+        (side, distance) in (("outside", 3.5e-3), ("inside", 1.5e-3)), h in (20.0e-6, 1.0)
+
+        r, R = 1.0e-3, 2.5e-3
+        contact = complex(x, -1.0) + R * cis(0.3)
+        circles = (Circular(r, Placement(complex(x, -1.0) + distance * cis(0.3), 0.3)),
+            Circular(R, Placement(complex(x, -1.0), 0.3)))
+        gmsh.initialize()
+        try
+            gmsh.model.add("contact")
+            geometry = Geometry(FieldModel(last(first(REFERENCES)), FEM()), options)
+            contours = Contour.(circles)
+            foreach(contour -> extension.cut!(geometry, contour, h), contours)
+            extension.cut!(geometry)
+            drawn = [draw(geometry, only(contour.paths)).curves for contour in contours]
+            gmsh.model.geo.synchronize()
+            for tags in drawn
+                chords = filter(tag -> gmsh.model.getType(1, tag) == "Line", abs.(tags))
+                @test length(tags) == 6
+                @test length(chords) == 2
+                for chord in chords
+                    lengths = [abs(geometry.positions[p] - contact)
+                               for p in geometry.ends[chord]]
+                    @test minimum(lengths) <= 1e-12
+                    @test maximum(lengths) ≈ min(h, 2π * r / geometry.segments) rtol = 1e-3
+                end
+            end
+        finally
+            gmsh.model.remove()
+            gmsh.finalize()
+        end
+    end
+
+    # A wire touches a layer of 50 µm, whose elements have half its thickness. The chords of
+    # that contact are as long as an element, in a refined mesh too. With chords of 25 µm,
+    # Gmsh refused such a mesh at a quarter of the size.
+    @testset "the chords of a contact have the size of the elements, factor $m" for m in
+                                                                                    (
+        1.0, 0.25)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))
+        core = Terminal(:core, Solid(:core, Circular(5.0e-3), copper))
+        wire = Solid(:wire, Circular(1.0e-3, Placement(6.0e-3, 0)), copper)
+        screen = Terminal(
+            :screen, Stranded(:bed, offset(core, 2.0e-3), polymer, [wire]))
+        design = build(CableDesign, "wire-on-layer", core, screen,
+            Solid(:layer, offset(screen, 50.0e-6), polymer))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [[:core => 1, :screen => 2]], id = "wire-on-layer")
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0)); frequencies = [50.0])
+        refined = ComputationOptions(GmshBackend, FEM; mesh_size_factor = m)
+        gmsh.initialize()
+        try
+            geometry = build(Geometry, FieldModel(problem, FEM()), refined)
+            @test minimum(values(geometry.chords)) ≈ m * 25.0e-6 rtol = 1e-9
+        finally
             gmsh.finalize()
         end
     end
@@ -192,23 +276,24 @@ end
     # shared stretch is one curve of the drawing. The curves that bound the surfaces of
     # the cable together are then the curves of its outline.
     @testset "the regions of $n pressed strands tile the outline" for n in (1, 3)
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        pvc = Material(:insulator, Inf, 8.0)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
         wedge = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
-        member = Terminal(:core,
-            Stack(
+        names = (:a, :b, :c)[1:n]
+        members = map(names) do name
+            strand = Terminal(name,
                 stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
                     lay = LayRatio(12), boundary = wedge, packing = PowerDiagram(),
-                    fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires),
-                Region(:insulation, Offset(1.1e-3), pvc)))
-        names = (:a, :b, :c)[1:n]
+                    fill = Material(:insulator; electric = (; rho = Inf)), start_angle = π /
+                                                                                         6, tag = :wires))
+            return Group(strand, Solid(:insulation, offset(strand, 1.1e-3), pvc))
+        end
         design = build(CableDesign, "pressed",
-            Enclosure(Region(:filler, Circular(13.57e-3), pvc),
-                cores(member; r = 0, names = names)))
+            Enclosure(:filler, Circular(13.57e-3), pvc, cores(members; r = 0)))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[name => k for (k, name) in enumerate(names)]], id = "pressed", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+            connections = [[name => k for (k, name) in enumerate(names)]], id = "pressed")
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         gmsh.initialize()
         try
             geometry = build(Geometry, FieldModel(problem, FEM()), options)
@@ -230,9 +315,9 @@ end
             geometry = Geometry(model, options)
             # The hole passes 1 µm inside the circle at the angle 17π/64.
             at = Placement(8.999e-3 * cos(17π / 64), 8.999e-3 * sin(17π / 64))
-            circle = draw(geometry, Contour(Circular(10e-3)).outer)
-            hole = draw(geometry, Contour(Circular(1e-3, at)).outer)
-            apart = draw(geometry, Contour(Circular(1e-3, Placement(20e-3, 0.0))).outer)
+            circle = draw(geometry, first(Contour(Circular(10e-3)).paths))
+            hole = draw(geometry, first(Contour(Circular(1e-3, at)).paths))
+            apart = draw(geometry, first(Contour(Circular(1e-3, Placement(20e-3, 0.0))).paths))
             surfaces, outside = extension.walk!(geometry, (circle.curves, -hole.curves))
             @test length(surfaces) == 1
             @test isempty(outside)
@@ -300,26 +385,25 @@ end
     @testset "the boundary walk turns at the elliptic arcs of the D and the duct" begin
         reference = last(first(REFERENCES))
         model = FieldModel(reference, FEM())
-        D = Contour(
+        D = Contour([
             LineCableModels.BaseGeometry.Curve{Float64}[
-            LineCableModels.BaseGeometry.EllipticArc(Placement(0, 0), 20e-3, 5e-3, 0, π),
-            LineCableModels.BaseGeometry.Segment((-20e-3, 0.0), (-20e-3, -1e-3)),
-            LineCableModels.BaseGeometry.Segment((-20e-3, -1e-3), (20e-3, -1e-3)),
-            LineCableModels.BaseGeometry.Segment((20e-3, -1e-3), (20e-3, 0.0))],
-            Vector{LineCableModels.BaseGeometry.Curve{Float64}}[])
+        LineCableModels.BaseGeometry.EllipticArc(Placement(0, 0), 20e-3, 5e-3, 0, π),
+        LineCableModels.BaseGeometry.Segment(complex(-20e-3, 0.0), complex(-20e-3, -1e-3)),
+        LineCableModels.BaseGeometry.Segment(complex(-20e-3, -1e-3), complex(20e-3, -1e-3)),
+        LineCableModels.BaseGeometry.Segment(complex(20e-3, -1e-3), complex(20e-3, 0.0))]])
         gmsh.initialize()
         try
             gmsh.model.add("D")
             geometry = Geometry(model, options)
-            outline = draw(geometry, D.outer)
+            outline = draw(geometry, first(D.paths))
             surfaces, outside = extension.walk!(geometry, (outline.curves,))
             @test length(surfaces) == 1
             @test isempty(outside)
             gmsh.model.remove()
             gmsh.model.add("duct")
             geometry = Geometry(model, options)
-            duct = draw(geometry, Contour(LineCableModels.Elliptic(30e-3, 20e-3)).outer)
-            core = draw(geometry, Contour(Circular(10e-3)).outer)
+            duct = draw(geometry, first(Contour(LineCableModels.Elliptic(30e-3, 20e-3)).paths))
+            core = draw(geometry, first(Contour(Circular(10e-3)).paths))
             surfaces, outside = extension.walk!(geometry, (duct.curves, -core.curves))
             @test length(surfaces) == 1
             @test isempty(outside)
@@ -330,29 +414,29 @@ end
     end
 
     @testset "the parallel of an elliptical duct is drawn within the tolerance" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        air = Material(:insulator, Inf)
-        pvc = Material(:insulator, Inf, 3)
-        design = build(CableDesign, "duct_wall",
-            Stack(
-                Enclosure(Region(:duct, LineCableModels.Elliptic(30e-3, 20e-3), air),
-                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))),
-                Region(:wall, Offset(3e-3), pvc)))
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        air = Material(:insulator; electric = (; rho = Inf))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 3))
+        bore = Enclosure(:duct, LineCableModels.Elliptic(30e-3, 20e-3), air,
+            [Terminal(:core, Solid(:core, Circular(0.01), copper))])
+        design = build(CableDesign, "duct_wall", bore,
+            Solid(:wall, offset(bore, 3e-3), pvc))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [[:core => 1]], id = "duct_wall", line_length = 1.0)
+            connections = [[:core => 1]], id = "duct_wall")
         arc = LineCableModels.BaseGeometry.EllipticArc(
             Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0.5e-3)
-        @test LineCableModels.BaseGeometry.turn(arc).fraction ≈ 1 / 4 rtol = 1e-12
-        @test LineCableModels.BaseGeometry.turn(arc).length ≈
+        @test LineCableModels.BaseGeometry.turn(arc) ≈ 1 / 4 rtol = 1e-12
+        @test LineCableModels.BaseGeometry.perimeter(arc) ≈
               0.003 * 1.3221199657742158 + 0.5e-3 * π / 2 rtol = 1e-12
-        @test LineCableModels.BaseGeometry.turn(LineCableModels.BaseGeometry.EllipticArc(
-            Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0)).length ≈
+        @test LineCableModels.BaseGeometry.perimeter(LineCableModels.BaseGeometry.EllipticArc(
+            Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0)) ≈
               0.003 * 1.3221199657742158 rtol = 1e-12
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
-        wall = extension.section(FieldModel(problem, FEM()), length(system.regions),
-            options.overrides)
-        @test wall.target ≈ 1.5e-3 rtol = 1e-12
+        (; shape) = last(regions(system))
+        wall = extension.section(shape, shape, options.overrides)
+        @test wall.h ≈ 1.5e-3 rtol = 1e-12
         @test wall.width ≈ 3e-3 rtol = 1e-12
         gmsh.initialize()
         try
@@ -375,7 +459,8 @@ end
             for k in eachindex(points)) / 2
             @test abs((A_d - π * 30e-3 * 20e-3) /
                       (0.12 * 1.3221199657742158 * 3e-3 + π * 3e-3^2) - 1) <= 1e-3
-            repeated = draw(geometry, Contour(LineCableModels.resolve(Placement(0, -1), design.outer)).outer)
+            repeated = draw(
+                geometry, first(Contour(LineCableModels.resolve(Placement(0, -1), boundary(design))).paths))
             @test repeated.curves == geometry.outlines[1].curves
         finally
             gmsh.model.remove()
@@ -383,41 +468,64 @@ end
         end
     end
 
+    # One core in a duct: the filler of an enclosure, and a layer of a group. The size depends
+    # on the cross-section alone.
+    @testset "a layer and a filler of one cross-section have one size, the core at $at" for (
+        duct, at) in (
+        (Circular(12.0e-3), 0.0im), (Circular(12.0e-3), -8.0e-3im),
+        (Rectangular(36.0e-3, 26.0e-3), 13.0e-3 + 0.0im),
+        (boundary(offset(Rectangular(30.0e-3, 20.0e-3), 3.0e-3)), -9.0e-3im))
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))
+        core = Circular(4.0e-3, Placement(at))
+        metal = Terminal(:core, Solid(:core, core, copper))
+        sizes = map(((Enclosure(:fill, duct, polymer, [metal]),),
+            (metal, Solid(:fill, LineCableModels.PerforatedShape(duct, [core]), polymer)))) do parts
+            design = build(CableDesign, "duct", parts...)
+            (; shape) = only(r for r in regions(design) if r.tag === :fill)
+            return extension.section(shape, shape, options.overrides)
+        end
+        @test allequal(sizes)
+        gap = 2 * (area(duct) - area(core)) / (perimeter(duct) + perimeter(core))
+        @test first(sizes).width ≈ gap rtol = 1e-12
+    end
+
+    @testset "a layer of $t m around a sector has half its thickness" for t in
+                                                                          (1.0e-4, 3.0e-3)
+        sector = boundary(offset(
+            SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3, 1.5e-3,
+                Placement(0, 0)), 1.0e-3))
+        layer = offset(sector, t)
+        @test extension.section(layer, layer, options.overrides).h ≈ t / 2 rtol = 1e-10
+    end
+
     @testset "an annular fill around round and rectangular courses" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, Inf)
-        design = build(CableDesign, "mixed_courses",
-            Terminal(:core, Region(:core_metal, Circular(0.01), copper)),
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf))
+        metal = Terminal(:core, Solid(:core_metal, Circular(0.01), copper))
+        wire, strip = Circular(0.001), Rectangular(0.004, 0.002)
+        course = repeat(Solid(:wires, wire, copper),
+            CircularPattern(6, boundary(metal), wire))
+        strips = repeat(Solid(:strands, strip, copper),
+            CircularPattern(3, Circular(maximum(part -> far(part.shape), course)), strip))
+        design = build(CableDesign, "mixed_courses", metal,
             Terminal(:screen,
-                Group(Region(:fill, Offset(0.004), polymer),
-                    Stack(
-                        Repeat(CircularPattern(6; r = Offset(0)),
-                            Region(:wires, Circular(0.001), copper)),
-                        Repeat(CircularPattern(3; r = Offset(0)),
-                            Region(:strands, Rectangular(0.004, 0.002), copper))))))
+                Stranded(:fill, offset(metal, 0.004), polymer, [course; strips])))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
-        plan = extension.compartments(last(system.regions).shape)
-        @test (
-            plan.center, plan.inner_radius, plan.outer_radius, plan.shell_outer_radius) ==
-              ((0.0, -1.0), 0.01, 0.012, 0.014)
-        @test plan.angles ≈ collect(0:5) .* (π / 3)
-        @test length(plan.holes) == 6
-        @test length(plan.outer_spans) == 3
-        @test first.(plan.outer_spans) ≈ [2 / 13 + k * 2π / 3 for k in 0:2]
-        @test last.(plan.outer_spans) ≈ fill(2π / 3 - 4 / 13, 3)
-        model = FieldModel(problem, FEM())
-        strand = extension.section(model, 8, options.overrides)
-        @test (strand.target, strand.width, strand.depth) == (0.001, 0.002, 0.45 * 0.002)
-        container = extension.section(model, length(system.regions), options.overrides)
-        @test container.target ≈ 0.002 rtol = 1e-12
+            connections = [[:core => 1, :screen => 2]], id = "mixed_courses")
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
+        strand, container = map((8, length(regions(system)))) do i
+            (; shape) = regions(system)[i]
+            return extension.section(shape, shape, options.overrides)
+        end
+        @test [strand.h, strand.width, strand.depth] ≈ [0.001, 0.002, 0.45 * 0.002] rtol = 1e-12
+        @test container.h ≈ 0.002 rtol = 1e-12
         @test container.width ≈ 0.004 rtol = 1e-12
         gmsh.initialize()
         try
             geometry = build(Geometry, FieldModel(problem, FEM()), options)
-            @test length.(geometry.surfaces) == [fill(1, 7); fill(5, 3); 9]
-            @test length(gmsh.model.getEntities(2)) == 31
+            @test length.(geometry.surfaces) == [fill(1, 7); fill(5, 3); 3]
+            @test length(gmsh.model.getEntities(2)) == 25
         finally
             gmsh.model.remove()
             gmsh.finalize()
@@ -425,29 +533,28 @@ end
     end
 
     @testset "an armour moved within the tolerance of containment keeps its fill" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, Inf)
-        steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf))
+        steel = Material(:conductor;
+            electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
         moves = (-1.5e-9, -1e-10, 1e-12, 1e-10, 1.5e-9)
         @testset "the pattern radius moved by $δ m" for δ in moves
-            armour = Lay(Helix(LayRatio(10)),
-                Repeat(CircularPattern(40; r = 26.5e-3 + δ),
-                    Region(:armour_wires, Circular(2.0e-3), steel)))
-            design = build(CableDesign, "armour",
-                Terminal(:core, Region(:core, Circular(21.5e-3), copper)),
-                Region(:bedding, Offset(3.0e-3), polymer),
-                Terminal(:armour,
-                    Group(Region(:armour_fill, Offset(4.0e-3), polymer), armour)),
-                Region(:jacket, Offset(4.0e-3), polymer))
+            metal = Terminal(:core, Solid(:core, Circular(21.5e-3), copper))
+            layer = Solid(:bedding, offset(metal, 3.0e-3), polymer)
+            armour = Terminal(:armour,
+                Stranded(:armour_fill, offset(layer, 4.0e-3), polymer,
+                    helical.(
+                        repeat(Solid(:armour_wires, Circular(2.0e-3), steel),
+                            CircularPattern(40; r = 26.5e-3 + δ)),
+                        LayRatio(10), 26.5e-3 + δ)))
+            design = build(CableDesign, "armour", metal, layer, armour,
+                Solid(:jacket, offset(armour, 4.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [[:core => 1, :armour => 2]], id = "armour", line_length = 1.0)
-            problem = LineParametersProblem(system, homogeneous(rho = 100);
+                connections = [[:core => 1, :armour => 2]], id = "armour")
+            problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100));
                 frequencies = [50.0])
             index = findfirst(region -> region.shape isa LineCableModels.PerforatedShape,
-                system.regions)
-            plan = extension.compartments(system.regions[index].shape)
-            @test length(plan.holes) == 40
-            @test plan.outer_radius == plan.shell_outer_radius
+                regions(system))
             gmsh.initialize()
             try
                 geometry = build(Geometry, FieldModel(problem, FEM()), options)
@@ -468,9 +575,8 @@ end
         gmsh.initialize()
         try
             geometry = build(Geometry, FieldModel(problem, FEM()), options)
-            @test length(geometry.surfaces) == length(problem.system.regions)
+            @test length(geometry.surfaces) == length(regions(problem.system))
             @test length(geometry.outlines) == length(problem.system.designs)
-            @test length(geometry.patches) == frozen.patches
             mktempdir() do directory
                 path = joinpath(directory, "physical.geo_unrolled")
                 gmsh.write(path)
@@ -484,65 +590,18 @@ end
                     @test length(actual.entities[name]) == length(frozen.entities[name])
                     @test actual.entities[name] == frozen.entities[name]
                 end
+                # The measurement line of each terminal has an even number of points. All but the last
+                # lie on one vertical, in ascending order.
+                for t in eachindex(problem.system.terminals)
+                    x, y = reim(geometry.targets[t].vertices)
+                    @test iseven(length(y))
+                    @test allequal(x[1:(end - 1)])
+                    @test issorted(y[1:(end - 1)])
+                end
                 mkpath(joinpath(directory, "input"))
-                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
+                extension.make_geometry(directory, FieldModel(problem, FEM()), options)
                 written = joinpath(directory, "input", "physical.geo")
                 @test !isfile(written * "_unrolled")
-                actual_lines = readlines(written)
-                expected_lines = readlines(joinpath(
-                    @__DIR__, "..", "references", case, "physical.geo"))
-                @test length(actual_lines) == length(expected_lines)
-                number = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
-                largest = 0.0
-                terminal = 0
-                cable = 0
-                differing = Tuple{Int, String, String}[]
-                for (line, (actual_line, expected_line)) in
-                    enumerate(zip(actual_lines, expected_lines))
-                    if startswith(expected_line, "Physical Surface(\"LCM/terminal/")
-                        terminal += 1
-                        pattern = r"^Physical Surface\(\"([^\"]+)\",(\d+)\) = \{([^}]*)\};$"
-                        name = "LCM/terminal/$(lpad(terminal, 4, '0'))/$(geometry.model.label[terminal])"
-                    elseif startswith(expected_line, "Physical Curve(\"LCM/cable_contour/")
-                        cable += 1
-                        pattern = r"^Physical Curve\(\"([^\"]+)\",(\d+)\) = \{([^}]*)\};$"
-                        name = "LCM/cable_contour/$(lpad(cable, 4, '0'))/$(geometry.model.problem.system.designs[cable].id)"
-                    else
-                        actual_numbers = [parse(Float64, value.match)
-                                          for value in eachmatch(number, actual_line)]
-                        expected_numbers = [parse(Float64, value.match)
-                                            for value in eachmatch(number, expected_line)]
-                        if replace(actual_line, number => "") !=
-                           replace(expected_line, number => "") ||
-                           length(actual_numbers) != length(expected_numbers)
-                            push!(differing, (line, actual_line, expected_line))
-                        end
-                        if length(actual_numbers) == length(expected_numbers)
-                            largest = max(largest,
-                                maximum(abs.(actual_numbers .- expected_numbers); init = 0.0))
-                        end
-                        continue
-                    end
-                    actual_group = match(pattern, actual_line)
-                    expected_group = match(pattern, expected_line)
-                    if actual_group === nothing ||
-                       actual_group[2] != expected_group[2] ||
-                       parse.(Int, split(actual_group[3], ',')) !=
-                       parse.(Int, split(expected_group[3], ',')) ||
-                       actual_group[1] != name
-                        push!(differing, (line, actual_line, expected_line))
-                    end
-                end
-                @test isempty(differing)
-                @test largest <= 1e-12
-                for (name, values) in (("FEMReceiverX", [p.x for p in geometry.anchors]),
-                    ("FEMReceiverY", [p.y for p in geometry.anchors]),
-                    ("FEMReceiverMetalDimension", [p.dimension for p in geometry.anchors]))
-                    line = only(filter(line -> startswith(line, name * "()"), expected_lines))
-                    frozen_values = parse.(Float64, split(match(r"\{([^}]*)\}", line)[1], ','))
-                    @test length(values) == length(frozen_values)
-                    @test all(abs.(values .- frozen_values) .<= 1e-12)
-                end
             end
         finally
             gmsh.model.remove()
@@ -575,28 +634,11 @@ end
             gmsh.initialize()
             try
                 geometry = build(Geometry, FieldModel(problem, FEM()), options)
-                # Calls to draw visit two conductors and two outlines: four paths. Each of
-                # the eight patches makes its own loop outside the registry.
-                @test length(geometry.loops) == 4
-            finally
-                gmsh.model.remove()
-                gmsh.finalize()
-            end
-        end
-        @testset "Insulated wires without strips" begin
-            reference = last(REFERENCES[2])
-            problem = LineParametersProblem(reference.system, reference.earth;
-                temperature = reference.temperature,
-                frequencies = reference.frequencies[1:10:end])
-            gmsh.initialize()
-            try
-                geometry = build(Geometry, FieldModel(problem, FEM()),
-                    ComputationOptions(GmshBackend, FEM; overrides = (ThinLayerStrips = 0,)))
                 # Calls to draw visit two conductors and two insulations with an outer path
                 # and a hole each. With the two outlines, there are eight paths.
-                # Each conductor's loop serves its region and its
-                # insulation's hole. Each insulation's outer circle serves the outline.
-                @test length(geometry.loops) == 4
+                # Each insulation's outer circle serves the outline. The hole of an
+                # insulation runs clockwise and has its own loop, beside its conductor's.
+                @test length(geometry.loops) == 6
                 @test isempty(geometry.patches)
                 @test all(==(1), length.(geometry.surfaces))
                 @test length(gmsh.model.getEntities(2)) == 4
@@ -607,73 +649,39 @@ end
         end
     end
 
-    @testset "Touching trefoil" begin
+    # Outlines that touch each other or the ground surface lie 1e-3 of their radii apart in the
+    # model, by one factor on the placements about the ground surface. Each is then one hole
+    # of its medium.
+    @testset "a film separates $case" for (case, y, air) in (
+        ("a buried trefoil", -1.0, 0), ("a buried row", -1.0, 0),
+        ("wires in a row on the ground", 43.5e-3, 3),
+        ("wires in a row under the ground surface", -43.5e-3, 0))
         reference = last(REFERENCES[2])
         design = first(reference.system.designs)
-        R = 0.0425 + 1.0e-3
-        placements = [Placement(-R, -1), Placement(R, -1),
-            Placement(0, -1 + sqrt(3) * R)]
+        R = 43.5e-3
+        placements = case == "a buried trefoil" ?
+                     trefoil(design; spacing = 2R, at = Placement(0.3, y)) :
+                     flat(design; n = 3, spacing = 2R, at = Placement(0.3, y))
         system = build(CableSystem, fill(design, 3), placements;
-            connections = [[:core => 1], [:core => 2], [:core => 3]],
-            id = "touching_trefoil", line_length = 1.0)
-        problem = LineParametersProblem(system, reference.earth;
-            temperature = reference.temperature,
-            frequencies = reference.frequencies[1:10:end])
+            connections = [[:core => k] for k in 1:3], id = "film")
+        problem = LineParametersProblem(system, reference.earth; frequencies = [1.0e3])
+        model = FieldModel(problem, FEM())
+        at = model.problem.system.placements
+        @test [p.x for p in at] ≈ [0.3 + 1.001 * (p.x - 0.3) for p in placements] rtol = 1e-12
+        @test [p.y for p in at] ≈ [1.001 * p.y for p in placements] rtol = 1e-12
+        @test problem.system.placements == placements
         gmsh.initialize()
         try
-            geometry = build(Geometry, FieldModel(problem, FEM()), options)
-            @test isempty(geometry.holes.air)
-            @test isempty(geometry.pockets.air)
-            @test length(geometry.holes.earth) == 1
-            @test length(geometry.pockets.earth) == 1
-            mktempdir() do directory
-                mkpath(joinpath(directory, "input"))
-                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
-                lines = readlines(joinpath(directory, "input", "physical.geo"))
-                earth = only(filter(line -> startswith(line, "FEMEarthPockets()"), lines))
-                air = only(filter(line -> startswith(line, "FEMAirPockets()"), lines))
-                @test parse.(Int, split(match(r"\{([^}]*)\}", earth)[1], ',')) ==
-                      geometry.pockets.earth
-                @test isempty(match(r"\{([^}]*)\}", air)[1])
-            end
+            geometry = build(Geometry, model, options)
+            @test length.((geometry.holes.air, geometry.holes.earth)) == (air, 3 - air)
         finally
             gmsh.model.remove()
             gmsh.finalize()
         end
     end
-
-    @testset "Flat row" begin
-        reference = last(REFERENCES[2])
-        design = first(reference.system.designs)
-        R = 0.0425 + 1.0e-3
-        placements = [Placement(-2R, -1), Placement(0, -1), Placement(2R, -1)]
-        system = build(CableSystem, fill(design, 3), placements;
-            connections = [[:core => 1], [:core => 2], [:core => 3]],
-            id = "touching_row", line_length = 1.0)
-        problem = LineParametersProblem(system, reference.earth;
-            temperature = reference.temperature,
-            frequencies = reference.frequencies[1:10:end])
-        gmsh.initialize()
-        try
-            geometry = build(Geometry, FieldModel(problem, FEM()), options)
-            @test isempty(geometry.holes.air)
-            @test isempty(geometry.pockets.air)
-            @test length(geometry.holes.earth) == 1
-            @test isempty(geometry.pockets.earth)
-            mktempdir() do directory
-                mkpath(joinpath(directory, "input"))
-                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
-                lines = readlines(joinpath(directory, "input", "physical.geo"))
-                for medium in ("Air", "Earth")
-                    line = only(filter(
-                        line -> startswith(line, "FEM" * medium *
-                                                 "Pockets()"), lines))
-                    @test isempty(match(r"\{([^}]*)\}", line)[1])
-                end
-            end
-        finally
-            gmsh.model.remove()
-            gmsh.finalize()
+    @testset "cables apart keep their placements" begin
+        for (_, problem) in REFERENCES
+            @test FieldModel(problem, FEM()).problem.system === problem.system
         end
     end
 end

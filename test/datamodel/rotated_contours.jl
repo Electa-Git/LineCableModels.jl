@@ -11,7 +11,9 @@ include("shape_gallery.jl")
             append!(family, subtypes(type))
         end
         @test Set(Base.typename(typeof(shape)).wrapper for shape in gallery) ==
-              Set(filter(!isabstracttype, family))
+              Set(filter(
+            type -> !isabstracttype(type) &&
+                    parentmodule(type) === LineCableModels.DataModel, family))
     end
     # A placement rounds each coordinate in two products, two sums, a sine and a cosine.
     # Each magnitude is below 1/16 m, with error at most 4eps(1/16). Either order places
@@ -25,8 +27,8 @@ include("shape_gallery.jl")
         at = Placement(0.0, 0.0, α)
         placed = Contour(LineCableModels.resolve(at, shape))
         turned = LineCableModels.resolve(at, Contour(shape))
-        paths = [placed.outer, placed.holes...]
-        turned_paths = [turned.outer, turned.holes...]
+        paths = placed.paths
+        turned_paths = turned.paths
         @test length.(paths) == length.(turned_paths)
         @test [typeof.(path) for path in paths] == [typeof.(path) for path in turned_paths]
         @test maximum(maximum(abs, curve(t) .- turned_curve(t))
@@ -36,31 +38,32 @@ include("shape_gallery.jl")
     end
 end
 
-# A circle computes its area from its radius. The contour of the circle gives the area by
-# the integrals that serve every outline. The gallery has every concrete type of
-# cross-section, and each quantity below has one value by either computation. The closed
-# forms and the integrals differ by 1.1e-15 relative at most, on the area of the rectangle.
-# A coordinate of a centroid differs by 1.4e-17 m at most.
-@testset "each quantity of a shape is its contour's" begin
-    @testset "$(nameof(typeof(shape)))" for shape in shape_gallery()
+# A circle, an annulus, a rectangle and an ellipse take their centroid from their center,
+# and the first three their dimension from their sizes. The contour gives both by the
+# integrals and the search that serve every outline, and the other cross-sections take both
+# from it. A coordinate of a centroid differs by 1.4e-17 m at most.
+@testset "the centroid and the dimension of a shape are its contour's" begin
+    @testset "$(nameof(typeof(shape)))" for shape in filter(
+        shape -> shape isa Union{Circular, Tubular, Rectangular, Elliptic}, shape_gallery())
         contour = Contour(shape)
-        @test area(shape) ≈ area(contour) rtol = 1.0e-14
-        @test perimeter(shape) ≈ perimeter(contour) rtol = 1.0e-14
         @test maximum(abs, centroid(shape) .- centroid(contour)) <= 8eps(1 / 16)
-        @test support(shape) ≈ support(contour) rtol = 1.0e-14
-        @test distance(shape) ≈ distance(contour) rtol = 1.0e-14
-        @test dimension(shape) ≈ dimension(contour) rtol = 1.0e-14
-        for φ in (0.0, 0.7, 2.1, 3.9, 5.5)
-            @test support(shape, φ) ≈ support(contour, φ) rtol = 1.0e-14
-        end
+        shape isa Elliptic || @test dimension(shape) ≈ dimension(contour) rtol = 1.0e-14
+    end
+    # The near and the far distance of a shape from a point are those of the shape moved by
+    # the opposite of the point, from the origin.
+    @testset "$(nameof(typeof(shape))) from a point" for shape in shape_gallery()
+        m = complex(4.0e-3, -3.0e-3)
+        moved = LineCableModels.resolve(Placement(-real(m), -imag(m)), shape)
+        @test distance(shape, m)≈distance(moved) rtol=1.0e-12 atol=1.0e-15
+        @test far(shape, m) ≈ far(moved) rtol = 1.0e-12
     end
 end
 
-# An offset declares a layer around a cross-section, and the layer has two outlines. The
+# `offset` returns the layer around a cross-section, and the layer has two outlines. The
 # inner one is the outline of the cross-section inside it. The outer one is the parallel of
 # that outline at the thickness. Each point of an outline of the layer lies on its curve,
-# whatever method resolves the layer. Each point of the curve lies on the outline. The
-# distance across the layer is its thickness.
+# whatever method of `offset` returns the layer. Each point of the curve lies on the
+# outline. The distance across the layer is its thickness.
 #
 # A placement moves a point to the origin. The distance between the point and a path is
 # then the least `distance` of the curves of the path. Every point lies within 0.05 m of
@@ -71,18 +74,18 @@ end
         t in (1.0e-4, 7.0e-4)
 
         outline = Contour(boundary(shape))
-        layer = Contour(LineCableModels.resolve(shape, Offset(t)))
-        @test length(layer.holes) == 1
-        for (drawn, expected) in ((layer.outer, parallel(outline, t).outer),
-            (only(layer.holes), outline.outer))
+        layer = Contour(offset(shape, t))
+        @test length(layer.paths[2:end]) == 1
+        for (drawn, expected) in ((first(layer.paths), first(parallel(outline, t).paths)),
+            (only(layer.paths[2:end]), first(outline.paths)))
             for (path, other) in ((drawn, expected), (expected, drawn))
                 @test maximum(
-                    minimum(distance(LineCableModels.resolve(Placement(-p[1], -p[2]), curve))
+                    minimum(distance(LineCableModels.resolve(Placement(-p), curve))
                     for curve in other)
                 for p in (curve(s) for curve in path for s in 0:(1 / 8):1)) <= bound
             end
         end
-        @test dimension(LineCableModels.resolve(shape, Offset(t))) ≈ t atol = bound
+        @test dimension(offset(shape, t)) ≈ t atol = bound
     end
 end
 

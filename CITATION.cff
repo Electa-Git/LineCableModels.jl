@@ -2,12 +2,28 @@ cff-version: 1.2.0
 message: "If you use LineCableModels.jl, please cite this software."
 title: "LineCableModels.jl"
 type: software
-version: 0.1.0
-date-released: 2026-11-02
+version: 0.2.0
 authors:
   - family-names: Martins
     given-names: Amauri
     alias: amaurigmartins
+    affiliation: "ELECTA, Department of Electrical Engineering, KU Leuven & the Etch Competence Hub of EnergyVille, Genk, Belgium"
+    orcid: "https://orcid.org/0000-0002-2691-9061"
+doi: "10.5281/zenodo.25867956"
 repository-code: "https://github.com/Electa-Git/LineCableModels.jl"
 url: "https://electa-git.github.io/LineCableModels.jl/"
 license: BSD-3-Clause
+abstract: >-
+  LineCableModels.jl is an open-source Julia package for electromagnetic modelling of power cables, overhead lines and mixed systems. It computes frequency-dependent series impedance and shunt admittance matrices from the as-built geometry and material properties. Cables are described as in a datasheet, with stranded, segmental or sector-shaped conductors, helical wires and any number of metallic, insulating and semiconducting layers. Users can select analytical formulations, including full-wave earth return and multilayer soil models, or the finite element method with automatic meshing. The analytical formulations support uncertainty propagation and automatic differentiation. The physical problem, the formulation and the solver are independent, and new ones can be added without modifying the package.
+keywords:
+  - Julia
+  - power cables
+  - overhead transmission lines
+  - computational electromagnetics
+  - transmission line parameters
+  - series impedance
+  - shunt admittance
+  - earth return
+  - electromagnetic transients
+  - uncertainty propagation
+  - underground cables

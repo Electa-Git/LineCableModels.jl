@@ -36,9 +36,9 @@ A computation warns outside 42 Hz to 1 MHz.
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(electric, f)` returns the electrical properties described by the relation at `f`.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:datsios2019})
@@ -46,11 +46,9 @@ Formula(::Val{:datsios2019})
 defaults(::Type{Formula{:datsios2019}}) = (epsilon_dry = 3.5,)
 domain(::Formula{:datsios2019}) = (frequencies = 42.0 .. 1.0e6,)
 
-validate(formula::Formula{:datsios2019}, ::Type{EarthLayer}) = formula
-
-function (formula::Formula{:datsios2019})(layer::EarthLayer{T}, f::T) where {T <: Real}
+function (formula::Formula{:datsios2019})(electric::Electric{T}, f::T) where {T <: Real}
     ε_dry = convert(T, formula.options.epsilon_dry)
-    σ_low = convert(T, 1e4) / layer.rho
+    σ_low = convert(T, 1e4) / electric.ρ
     p = convert(T, 0.537) * σ_low^convert(T, 0.16)
     ε_high = convert(T, 1.24) * σ_low^convert(T, 0.415) * ε_dry
     ε_3k = convert(T, 4) * σ_low^convert(T, 0.463) *
@@ -61,5 +59,5 @@ function (formula::Formula{:datsios2019})(layer::EarthLayer{T}, f::T) where {T <
         (convert(T, 42) - convert(T, 42) * (f - convert(T, 42)) * convert(T, 1e-6)) *
         (σ_low / convert(T, 42) - σ_high * convert(T, 1e-6))
     ρ = convert(T, 1e4) / σ
-    return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

@@ -1,0 +1,38 @@
+extends: existence
+message: "AI label-and-explain: '%s'. Fold the noun-phrase label into the sentence it introduces."
+level: error
+nonword: true
+scope:
+  - "~heading"
+# The rule of the package, except after the colon of its first token. "Name: what it is", with an article or
+# a possessive after the colon, is the form of an entry of a docstring and of the comment above a definition.
+tokens:
+  - "\\b(?:The|A|An|One|Our|Their|Its) (?:[a-z][a-z'-]* ){0,3}[a-z][a-z'-]*(?<! (?:is|are|was|were|be|been|being) [a-z][a-z'-]{0,20}):(?= (?!(?:the|an?|its|their|each|one)\\b)[a-z][^.!?:]{20,}[.!?])"
+  - "\\bThe price:"
+  - "\\bThe catch:"
+  - "\\bThe kicker:"
+  - "\\bThe upshot:"
+  - "\\bThe tradeoff:"
+  - "\\bThe trade-off:"
+  - "\\bThe trick:"
+  - "\\bThe cost:"
+  - "\\bThe downside:"
+  - "\\bThe flip side:"
+  - "\\bThe bottom line:"
+  - "\\bThe takeaway:"
+  - "\\bThe result:"
+  - "\\bThe answer:"
+  - "\\bThe reason:"
+  - "\\bThe lesson:"
+  - "\\bThe moral:"
+  - "\\bThe point:"
+  - "\\bThe pitch:"
+  - "\\bThe fix:"
+  - "\\bThe payoff:"
+tests:
+  - name: the thing defined below
+    input: "The strands of a part: its conductive regions, each in the frame of the part."
+    want: ""
+  - name: label before a claim
+    input: "The dominant report: developers build from scratch because nothing fits."
+    contains: Project.LabelAndExplain

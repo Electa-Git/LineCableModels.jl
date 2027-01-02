@@ -5,8 +5,8 @@
     @testset "$case" for case in ("two_bare_wires", "two_insulated_wires",
         "coaxial_circular_strands", "coaxial_rectangular_strands")
         problem = Dict(REFERENCES)[case]
-        input = Engine.CoaxialInput(problem, formulation.options)
-        n = length(input.radius)
+        (; cables) = coaxial_input(problem)
+        n = length(cables)
         target = zeros(ComplexF64, n, n, length(problem.frequencies))
         for line in
             eachline(joinpath(@__DIR__, "..", "references", case, "wedepohl1973.csv"))
@@ -36,7 +36,7 @@
         reference = Dict(REFERENCES)[case]
         problem = LineParametersProblem(reference.system, reference.earth;
             frequencies = [50.0, 1.0e4, 1.0e6])
-        input = Engine.CoaxialInput(problem, formulation.options)
+        (; cables) = coaxial_input(problem)
         result = if case == "two_bare_wires"
             @test_logs (:warn, r":wedepohl1973") compute(problem, formulation; trace = true)
         else
@@ -44,14 +44,14 @@
         end
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            m = sqrt(s * μ₀ / last(problem.earth.layers).rho)
-            for i in eachindex(input.radius), j in eachindex(input.radius)
+            m = sqrt(s * μ₀ / last(problem.earth.layers).electric.ρ)
+            for i in eachindex(cables), j in eachindex(cables)
 
-                r = input.radius[i]
-                h = abs(input.y[i])
-                H = h + abs(input.y[j])
-                y = abs(input.x[i] - input.x[j])
-                D = hypot(y, input.y[i] - input.y[j])
+                r = cables[i].radius
+                h = abs(cables[i].y)
+                H = h + abs(cables[j].y)
+                y = abs(cables[i].x - cables[j].x)
+                D = hypot(y, cables[i].y - cables[j].y)
                 expected = s * μ₀ / (2π) * (i == j ?
                             -log(exp(MathConstants.γ) * m * r / 2) + 1 / 2 - 4m * h / 3 :
                             -log(exp(MathConstants.γ) * m * D / 2) + 1 / 2 - 2m * H / 3)
@@ -60,24 +60,25 @@
         end
     end
 
-    @test_throws "treats no pair of a receiver in the air and a source in the air" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the air" compute(
         Dict(REFERENCES)["overhead_bare_wires"], formulation)
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :wedepohl1973)
     reference = Dict(REFERENCES)["two_bare_wires"]
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     result = @test_logs compute(magnetic, formulation; trace = true)
-    input = Engine.CoaxialInput(magnetic, formulation.options)
+    (; cables) = coaxial_input(magnetic)
     μ = 2μ₀
     for (k, frequency) in enumerate(magnetic.frequencies)
         s = im * (2π * frequency)
         m = sqrt(s * μ / 0.1)
-        for i in eachindex(input.radius), j in eachindex(input.radius)
+        for i in eachindex(cables), j in eachindex(cables)
 
-            r = input.radius[i]
-            h = abs(input.y[i])
-            H = h + abs(input.y[j])
-            D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
+            r = cables[i].radius
+            h = abs(cables[i].y)
+            H = h + abs(cables[j].y)
+            D = hypot(cables[i].x - cables[j].x, cables[i].y - cables[j].y)
             expected = s * μ / (2π) * (i == j ?
                         -log(exp(MathConstants.γ) * m * r / 2) + 1 / 2 - 4m * h / 3 :
                         -log(exp(MathConstants.γ) * m * D / 2) + 1 / 2 - 2m * H / 3)
@@ -92,8 +93,7 @@
         LineParametersProblem(reference.system, reference.earth; frequencies = [1.0e4]),
         formulation)
     system = build(CableSystem, [first(reference.system.designs)],
-        [first(reference.system.placements)]; connections = [[:core => 1]], id = "one_wire",
-        line_length = 1.0)
+        [first(reference.system.placements)]; connections = [[:core => 1]], id = "one_wire")
     @test_logs compute(
         LineParametersProblem(system, reference.earth;
             frequencies = [1.0e4]), formulation)

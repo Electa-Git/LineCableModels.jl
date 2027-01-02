@@ -4,8 +4,8 @@
 Eigenpairs of ``\\mathbf A``, matched to the predicted ones by their vectors and their
 eigenvalues [Fan2009](@cite).
 
-The matrix ``\\mathbf A`` is ``\\mathbf Y \\mathbf Z``, or the modal matrix of a search of
-the solved ``\\Gamma``. The eigenpairs are those of `eigen(A)`, each vector of unit norm.
+The matrix ``\\mathbf A`` is ``\\mathbf Y \\mathbf Z``. The eigenpairs are those of
+`eigen(A)`, each vector of unit norm.
 The pairs are matched by the Hungarian algorithm, which minimizes the sum over the pairs of
 
 ```math
@@ -20,7 +20,7 @@ where
 - ``\\lambda`` is the computed eigenvalue, and
 - ``\\lambda_p`` is the predicted eigenvalue.
 
-The trend of the eigenvalues is given by the predictor of the modal solve.
+The predicted pairs are those of the last accepted point of each mode.
 
 # Evaluation
 
@@ -49,8 +49,9 @@ Formula(::Val{:fan2009})
 
 defaults(::Type{Formula{:fan2009}}) = (;)
 
-# Where the predicted eigenvalues are zeros, as in a search of the loop that solves Γ, the
-# match reads the vectors. The formula serves that loop.
+# `:fan2009` is accepted where the earth formulas prescribe no Γ, because it matches the
+# eigenvectors. The other formulas continue eigenvalues, which can give two modes parallel
+# vectors, and `validate` throws for them.
 validate(formula::Formula{:fan2009}, ::Tuple{}) = formula
 
 function (::Formula{:fan2009})(A, predicted::Eigen, s)
@@ -102,7 +103,8 @@ function (::Formula{:fan2009})(A, predicted::Eigen, s)
     for c in 1:n
         match[matching[c + 1]] = c
     end
-    values = E.values[match]
+    # The eigenvalues of a Hermitian `A` come real from `eigen`, and the pairs are complex.
+    values = complex(E.values[match])
     vectors = V[:, match]
     # The groups of coalescent eigenvalues, as connected components.
     rotated = copy(vectors)

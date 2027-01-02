@@ -2,7 +2,8 @@
     Formula(Val(:constant))
 
 Properties of an earth layer independent of the frequency, the static values declared for
-the layer, as described in [Earth properties](@ref).
+the layer, as described in [Earth properties](@ref). The loss tangent of the layer is left
+out. It counts under the relation `:lossy`.
 
 The properties of the layer at the frequency ``f`` are
 
@@ -18,15 +19,17 @@ where
 
 # Callables
 
-`formula(layer, f)` returns `layer`, whose properties hold at every frequency.
+`formula(electric, f)` returns the electrical properties of the layer without its loss tangent,
+equal at every frequency.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:constant})
 
 defaults(::Type{Formula{:constant}}) = (;)
 
-function (::Formula{:constant})(layer::EarthLayer{T}, f::T) where {T <: Real}
-    return layer
+function (::Formula{:constant})(electric::Electric{T}, f::T) where {T <: Real}
+    (; ρ, εᵣ, μᵣ, T₀, α) = electric
+    return Electric{T}(ρ, εᵣ, μᵣ, T₀, α, zero(T))
 end

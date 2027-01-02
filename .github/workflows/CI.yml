@@ -35,7 +35,7 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, 'skip ci') }}
     name: Julia ${{ matrix.version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions: # The Julia cache step deletes the old caches that it created.
       actions: write
       contents: read
@@ -68,6 +68,57 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           flags: ${{ matrix.os }}
           fail_ci_if_error: true
+  harmonicpowermodels:
+    name: HarmonicPowerModels extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1' # HarmonicPowerModels requires 1.13.4.
+      - name: Test the extension in its own project
+        shell: bash
+        run: |
+          set -euo pipefail
+          julia --startup-file=no --color=yes --project=test/harmonicpowermodels -e 'using Pkg; Pkg.instantiate()'
+          julia --startup-file=no --color=yes -t 4 --project=test/harmonicpowermodels test/harmonicpowermodels/runtests.jl
+  powerdynamics:
+    name: PowerDynamics extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - name: Test the extension in its own project
+        shell: bash
+        run: |
+          set -euo pipefail
+          julia --startup-file=no --color=yes --project=test/powerdynamics -e 'using Pkg; Pkg.instantiate()'
+          julia --startup-file=no --color=yes --project=test/powerdynamics test/powerdynamics/runtests.jl
+  powerimpedance:
+    name: PowerImpedance extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - name: Test the extension in its own project
+        shell: bash
+        run: |
+          set -euo pipefail
+          julia --startup-file=no --color=yes --project=test/powerimpedance -e 'using Pkg; Pkg.instantiate()'
+          julia --startup-file=no --color=yes --project=test/powerimpedance test/powerimpedance/runtests.jl
   install:
     name: Install
     runs-on: ${{ matrix.os }}
@@ -142,3 +193,29 @@ jobs:
             format(".")
           '
           git diff --exit-code
+  health:
+    name: Health report
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The report informs. Its job fails no run.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.12'
+      - name: Write the report and show what moved
+        shell: bash
+        run: |
+          set -uo pipefail
+          julia --startup-file=no --color=yes --project=test/health -e 'using Pkg; Pkg.instantiate()'
+          julia --startup-file=no --color=yes --project=test/health test/health/report.jl
+          if git diff --quiet -- test/health; then
+            echo "The files of test/health are current." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=Health report::The files of test/health moved. Run test/health/report.jl and add them to the change."
+            { echo '```diff'; git diff -- test/health; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0

@@ -2,7 +2,7 @@
     Formula(Val(:visacro2012); options...)
 
 Conductivity and relative permittivity of an earth layer as functions of the frequency, by
-the empirical law of Visacro and Alipio [Visacro2012](@cite).
+the empirical relations of Visacro and Alipio [Visacro2012](@cite).
 
 The relative permittivity and the conductivity of the layer at the frequency ``f`` are
 
@@ -28,48 +28,26 @@ MHz.
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(electric, f)` returns the electrical properties described by the relation at `f`.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:visacro2012})
 
-defaults(::Type{Formula{:visacro2012}}) = (frequency_boundary = 100.0,)
+function defaults(::Type{Formula{:visacro2012}})
+    (frequency_boundary = (
+        default = 100.0, range = OpenInterval(0.0, Inf)),)
+end
 domain(::Formula{:visacro2012}) = (frequencies = 100.0 .. 4.0e6,)
 
-validate(formula::Formula{:visacro2012}, ::Type{EarthLayer}) = formula
-
-function (formula::Formula{:visacro2012})(layer::EarthLayer{T}, f::T) where {T <: Real}
+function (formula::Formula{:visacro2012})(electric::Electric{T}, f::T) where {T <: Real}
     f_0 = convert(T, formula.options.frequency_boundary)
     f_e = max(f, f_0)
-    σ_low = inv(layer.rho)
+    σ_low = inv(electric.ρ)
     ε_r = convert(T, 1.3) + convert(T, 7.6e3) * f_e^convert(T, -0.4)
     σ = σ_low + convert(T, 1.2e-6) * σ_low^convert(T, 0.27) *
                 (f_e - f_0)^convert(T, 0.65)
     ρ = inv(σ)
-    return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the law.
-
-# Arguments
-
-- `options`: options of `Formula{:visacro2012}`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for a nonpositive `frequency_boundary`.
-"""
-function validate(options::FormulationOptions{Formula{:visacro2012}})
-    options.frequency_boundary > 0 || throw(ArgumentError(
-        "Visacro–Alipio frequency_boundary must be positive [Hz]"))
-    return options
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

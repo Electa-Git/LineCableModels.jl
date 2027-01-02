@@ -15,20 +15,20 @@ where
 - ``\\hat{y}`` is the admittivity \\[S/m\\],
 - ``f`` is the frequency \\[Hz\\],
 - ``\\varepsilon_0`` is the permittivity of vacuum, [`ε₀`](@ref) \\[F/m\\], and
-- ``\\varepsilon_r`` is the relative permittivity `eps_r` of the material
+- ``\\varepsilon_r`` is the relative permittivity `εᵣ` of the material
   \\[dimensionless\\].
 
 # Callables
 
-`formula(material, f)` returns ``\\hat{y}`` \\[S/m\\] of an insulator layer.
+`formula(electric, f)` returns ``\\hat{y}`` \\[S/m\\] of an insulator layer.
 
-- `material`: material of the layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:lossless})
 
 defaults(::Type{Formula{:lossless}}) = (;)
 
-function (::Formula{:lossless})(material::Material{T}, f::T) where {T <: Real}
-    return im * 2π * f * ε₀ * material.eps_r
+function (::Formula{:lossless})((; εᵣ)::Electric{T}, f::T) where {T <: Real}
+    return im * 2T(π) * f * ε₀ * εᵣ
 end

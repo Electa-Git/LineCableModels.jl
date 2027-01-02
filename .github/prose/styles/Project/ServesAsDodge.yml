@@ -1,0 +1,12 @@
+extends: ai-tells.ServesAsDodge
+exceptions:
+  # The rule reads a colon as a missing "is" after a subject without a verb. Where a finite verb stands
+  # before the colon, the colon joins two whole statements.
+  - '(?i)^the [^:]*\b(?:is|are|was|were|has|have|do|does|can|cannot|may|must|lies?|depends?)\b[^:]*: an?'
+tests:
+  - name: two whole statements
+    input: "The regions do not cover the outline of the cable: a part overlaps the part inside it or leaves a gap."
+    want: ""
+  - name: colon for a verb
+    input: "The best candidate mechanism: a hook on the shell that reads every command."
+    contains: Project.ServesAsDodge

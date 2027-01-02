@@ -28,8 +28,9 @@ earth layer.
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\], with `i` the target and `j` the source, and `i == j` the conductor itself.
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\], with `i` the target conductor and `j` the source, and `i == j` the conductor
+itself.
 """
 Formula(::Val{:saad1996})
 
@@ -43,13 +44,14 @@ function validate(formula::Formula{:saad1996}, t::Int, s::Int)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and H_ii = 2h_i.
-function (f::Formula{:saad1996})(::Val{:Z}, i, j, buffers, input, media, s)
-    h_i = abs(input.y[i])
-    h_j = abs(input.y[j])
-    y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
+function (f::Formula{:saad1996})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
+    h_i = abs(cables[i].y)
+    h_j = abs(cables[j].y)
+    y = i == j ? cables[i].radius : abs(cables[i].x - cables[j].x)
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
-    m = sqrt(s * μ₀ / media[2].rho)
-    return s * μ₀ / (2π) *
+    m = sqrt(s * μ₀ / sample.media[2].ρ)
+    return s * μ₀ / (2T(π)) *
            (besselk(0, m * D) + 2exp(-m * H) / (4 + m^2 * y^2))
 end

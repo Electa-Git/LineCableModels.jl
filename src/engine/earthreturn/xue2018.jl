@@ -32,7 +32,7 @@ a_t = \\sqrt{\\lambda^2 + \\kappa_t^2}, \\qquad
 
 where
 
-- ``\\Gamma_x`` is the longitudinal wavenumber, `buffers.Γx[]` \\[1/m\\],
+- ``\\Gamma_x`` is the longitudinal wavenumber, `sample.Γ` \\[1/m\\],
 - ``\\kappa_t`` and ``a_t`` are in \\[1/m\\],
 - ``\\hat{y}_t`` is the admittivity of medium ``t`` \\[S/m\\],
 - ``\\hat{z}_t`` is the impedivity of medium ``t`` \\[Ω/m\\],
@@ -46,10 +46,10 @@ A diagonal entry is evaluated at ``y_{ii} = r_i``, ``D_{ii} = r_i`` and
 longitudinal wavenumber ``\\Gamma_x`` replaces the modal constant of Xue and coauthors,
 ``\\Gamma_x = \\mathrm{j} k_v``. At ``\\Gamma_x = 0`` the formula is the quasi-TEM form of
 their equations (33) and (34), and the diagonal entry is the prescription of that form. Xue
-and coauthors solve a modal equation for ``k_v``. Here ``\\Gamma_x`` is used instead: the
-value of the option `Γ`, or, without one, a root of the modal equation of the line. Each
-cable is represented by a filament of its exterior radius. A computation warns for a
-magnetic earth layer.
+and coauthors solve a modal equation for ``k_v``. Here ``\\Gamma_x`` is the value of the
+option `Γ`. Without one, it is zero or, with a formula in the slot `modes`, a root of the
+modal equation of the line. Each cable is represented by a filament of its exterior radius.
+A computation warns for a magnetic earth layer.
 
 # Evaluation
 
@@ -74,15 +74,15 @@ Each term has these coefficients:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
-``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, and `i == j` the
-conductor itself.
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, cables, sample, s)` an entry of
+``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
+the conductor itself.
 """
 Formula(::Val{:xue2018})
 
 defaults(::Type{Formula{:xue2018}}) = (integral = integrate => :quad, Γ = ())
-source_wavenumber(formula::Formula{:xue2018}) = formula.options.Γ
+Γx(formula::Formula{:xue2018}) = formula.options.Γ
 domain(::Formula{:xue2018}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:xue2018}, ::typeof(impedance!)) = formula
@@ -92,7 +92,8 @@ function validate(formula::Formula{:xue2018}, t::Int, s::Int)
     return formula
 end
 
-function initialize_buffers(f::Formula{:xue2018}, input::CoaxialInput{T},
+function initialize_buffers(
+        f::Formula{:xue2018}, cables::Vector{<:NamedTuple{<:Any, <:Tuple{T, Vararg}}},
         buffers) where {T}
     return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
@@ -100,12 +101,14 @@ end
 Λ(::Formula{:xue2018}, κ, r, D, D′) = besselk(0, κ * D) - besselk(0, κ * D′)
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, input, media, s)
-    Γ = buffers.Γx[]
-    (; ŷ, κ) = buffers.earth
-    h_i = abs(input.y[i])
-    h_j = abs(input.y[j])
-    y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
+function (f::Formula{:xue2018})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
+    Γ = sample.Γ
+    ŷ = map(medium -> medium.ŷ, sample.media)
+    (; κ) = sample
+    h_i = abs(cables[i].y)
+    h_j = abs(cables[j].y)
+    y = i == j ? cables[i].radius : abs(cables[i].x - cables[j].x)
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
@@ -122,16 +125,18 @@ function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, input, media, s)
         SommerfeldIntegral(
             (κ[1], κ[2]), y, (c = ŷ[2] - ŷ[1], d = (a₂, (1, 1), Δŷ), h = (0, H))),
         section.method, section, buffers))
-    return s * μ₀ / (2π) *
-           (Λ(f, κ[2], input.radius[i], D, D′) + 2J - 2Γ^2 * M)
+    return s * μ₀ / (2T(π)) *
+           (Λ(f, κ[2], cables[i].radius, D, D′) + 2J - 2Γ^2 * M)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, input, media, s)
-    (; ŷ, κ) = buffers.earth
-    h_i = abs(input.y[i])
-    h_j = abs(input.y[j])
-    y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
+function (f::Formula{:xue2018})(
+        ::Val{:P}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
+    ŷ = map(medium -> medium.ŷ, sample.media)
+    (; κ) = sample
+    h_i = abs(cables[i].y)
+    h_j = abs(cables[j].y)
+    y = i == j ? cables[i].radius : abs(cables[i].x - cables[j].x)
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
@@ -143,5 +148,5 @@ function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, input, media, s)
         SommerfeldIntegral(
             (κ[1], κ[2]), y, (c = ŷ[2], n = a₁, d = (a₂, Δŷ), h = (0, H))),
         section.method, section, buffers))
-    return s / (2π * ŷ[2]) * (Λ(f, κ[2], input.radius[i], D, D′) + 2P̃)
+    return s / (2T(π) * ŷ[2]) * (Λ(f, κ[2], cables[i].radius, D, D′) + 2P̃)
 end

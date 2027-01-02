@@ -29,8 +29,9 @@ end
         "coaxial_circular_strands", "coaxial_rectangular_strands")
         @testset "$case" begin
             reference = Dict(REFERENCES)[case]
-            input = Engine.CoaxialInput(reference, formulation.options)
-            n = length(input.radius)
+            input = coaxial_input(reference)
+            (; cables) = input
+            n = length(cables)
             target = zeros(ComplexF64, n, n, length(reference.frequencies))
             for line in eachline(joinpath(
                 @__DIR__, "..", "references", case, "pollaczek1926.csv"))
@@ -47,19 +48,19 @@ end
             @test (@inferred compute(reference, formulation)) isa Engine.LineParameters
             for (k, frequency) in enumerate(reference.frequencies)
                 s = im * (2π * frequency)
-                γ² = s * μ₀ / reference.earth.layers[2].rho
+                γ² = s * μ₀ / reference.earth.layers[2].electric.ρ
                 γ = sqrt(γ²)
                 for i in 1:n, j in 1:n
 
-                    h_i = abs(input.y[i])
-                    h_j = abs(input.y[j])
+                    h_i = abs(cables[i].y)
+                    h_j = abs(cables[j].y)
                     H = h_i + h_j
-                    y = abs(input.x[i] - input.x[j])
+                    y = abs(cables[i].x - cables[j].x)
                     D = hypot(y, h_i - h_j)
                     D′ = hypot(y, H)
                     target[i, j, k] = s * μ₀ / (2π) *
                                       (i == j ?
-                                       besselk(0, γ * input.radius[i]) -
+                                       besselk(0, γ * cables[i].radius) -
                                        besselk(0, 2γ * h_i) +
                                        2pollaczek_integral(2h_i, 0.0, γ²) :
                                        besselk(0, γ * D) - besselk(0, γ * D′) +
@@ -73,8 +74,9 @@ end
     end
 
     reference = Dict(REFERENCES)["mixed_bare_wires"]
-    input = Engine.CoaxialInput(reference, classical.options)
-    n = length(input.radius)
+    input = coaxial_input(reference)
+    (; cables) = input
+    n = length(cables)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(
         @__DIR__, "..", "references", "mixed_bare_wires", "pollaczek1926.csv"))
@@ -91,7 +93,7 @@ end
     @test (@inferred compute(reference, classical)) isa Engine.LineParameters
     for (k, frequency) in enumerate(reference.frequencies)
         s = im * (2π * frequency)
-        γ² = s * μ₀ / reference.earth.layers[2].rho
+        γ² = s * μ₀ / reference.earth.layers[2].electric.ρ
         target[1, 2, k] = target[2, 1, k] = s * μ₀ / π *
                                             pollaczek_mixed(1.0, 1.0, 1.0, γ²)
     end
@@ -104,7 +106,7 @@ end
     for placements in ([Placement(0.0, 5.0), Placement(1.0, -0.5)],
         [Placement(1.0, -0.5), Placement(0.0, 5.0)])
         system = build(CableSystem, [design, design], placements;
-            connections = [[:core => 1], [:core => 2]], id = "uneven", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "uneven")
         problem = LineParametersProblem(system, reference.earth;
             frequencies = [50.0, 1.0e4, 1.0e6])
         result = compute(problem, classical; trace = true)
@@ -115,39 +117,44 @@ end
         for k in eachindex(problem.frequencies)) <= 1.0e-8
     end
 
-    @test_throws "treats no pair of a receiver in the air and a source in the air" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the air" compute(
         Dict(REFERENCES)["overhead_bare_wires"], formulation)
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :pollaczek1926)
     magnetic = LineParametersProblem(Dict(REFERENCES)["two_bare_wires"].system,
-        homogeneous(rho = 0.1, mu_r = 2.0); frequencies = [10.0, 100.0])
+        homogeneous(electric = (; rho = 0.1, mu_r = 2.0)); frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :pollaczek1926 holds for mu_r_earth in 1.0 .. 1.0; " *
         "the computation has mu_r_earth in 2.0 .. 2.0") compute(magnetic, formulation)
     # The formula does not read the longitudinal wavenumber and has no option `Γ`.
     @test_throws "unknown options (:Γ,)" CoaxialFormulation(
         earth_impedance = :pollaczek1926 => (Γ = 1e-3im,))
-    @test_throws ArgumentError CoaxialFormulation(
+    @test_throws DomainError CoaxialFormulation(
         earth_impedance = :pollaczek1926 => (integral = (rtol = -1.0,),))
 
     buffers = Engine.initialize_buffers(classical, reference, input)
-    media = reference.earth.layers
+    media = classical.equivalent_earth(
+        reference.earth, classical.earth_properties, 50.0)
+    sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     s = complex(0.0, 2π * 50.0)
     formula = classical.earth_impedance.mixed
-    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    formula(Val(:Z), 1, 2, buffers, cables, sample, s)
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
 
     reference = Dict(REFERENCES)["two_bare_wires"]
-    input = Engine.CoaxialInput(reference, formulation.options)
+    input = coaxial_input(reference)
+    (; cables) = input
     buffers = Engine.initialize_buffers(formulation, reference, input)
-    media = reference.earth.layers
+    media = classical.equivalent_earth(
+        reference.earth, classical.earth_properties, 50.0)
+    sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     formula = formulation.earth_impedance.earth
-    formula(Val(:Z), 1, 1, buffers, input, media, s)
-    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    formula(Val(:Z), 1, 1, buffers, cables, sample, s)
+    formula(Val(:Z), 1, 2, buffers, cables, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
 end

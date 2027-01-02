@@ -1,0 +1,51 @@
+extends: existence
+message: "AI numbered lead-in: '%s'. Present the items or the measured figures directly instead of leading with a count."
+level: error
+nonword: true
+# This rule finds a count that announces a list, as in "two reasons explain the size". The number of wires is a quantity
+# and passes. The tokens list the nouns that announce. Two patterns of ai-tells.CataphoricForecasting take any noun
+# after a count, and this file leaves them out.
+tokens:
+  # The curated patterns of ai-tells.CataphoricForecasting, unchanged.
+  - "\\b(?:Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten) (?:(?:key|main|core|central|critical|essential|guiding|foundational|distinct|broad|common|primary|fundamental|overarching|major|underlying|driving|crucial|basic) )?(?:pillars|principles|tenets|cornerstones|throughlines|through-lines|personas|archetypes|imperatives|superpowers|levers|horizons|motifs|paradigms)\\b"
+  - "\\b(?:[Hh]ere are|[Bb]elow are|[Tt]hese are|[Tt]he following are) (?:the )?(?:two|three|four|five|six|seven|eight|nine|ten|\\d+)\\b"
+  - "\\b[Tt]he following (?:two|three|four|five|six|seven|eight|nine|ten|\\d+)\\b"
+  - "\\b(?:[Tt]here are|[Ww]e have|[Yy]ou have) (?:two|three|four|five|six|seven|eight|nine|ten) (?:(?:key|main|core|central|critical|essential|guiding|foundational|distinct|broad|common|primary|fundamental|overarching|major|underlying|driving|crucial|basic) )?(?:reasons|ways|things|factors|points|steps|categories|types|kinds|benefits|advantages|aspects|elements|components|considerations|questions|lessons|takeaways|pillars|principles|tenets|cornerstones|personas|archetypes|dimensions|themes|drivers|forces)\\b"
+  - "\\b(?:[Tt]hese|[Tt]hose|[Tt]he) (?:two|three|four|five|six|seven|eight|nine|ten) (?:(?:key|main|core|central|critical|essential|guiding|foundational|distinct|broad|common|primary|fundamental|overarching|major|underlying|driving|crucial|basic) )?(?:pillars|principles|tenets|cornerstones|throughlines|through-lines|personas|archetypes|imperatives|superpowers|levers|horizons|motifs|paradigms)\\b"
+  - "\\b(?:expands?|unfolds?|proceeds?|progresses?|evolves?|rolls? out|breaks?(?: down)?|splits?|happens?|occurs?|plays? out|(?:is|are|gets?) (?:split|divided|broken|separated|partitioned)) (?:in|into|across|over|through) (?:two|three|four|five|six|seven|eight|nine|ten) (?:(?:distinct|broad|main|key|core|central|critical|essential|major|separate|discrete|successive|sequential|iterative|overlapping|logical|clear|simple|easy|manageable|high-level|rough|initial|final) )?(?:phases|stages|steps|waves|rounds|movements|acts|chapters|iterations|sprints|passes|tranches|installments)\\b"
+  - "\\b(?:falls?|divides?|splits?|breaks?(?: down)?|sorts?|groups?|classifies?|categori[sz]es?|(?:is|are|gets?) (?:grouped|divided|split|sorted|classified|categori[sz]ed|separated|broken)) (?:into|in) (?:two|three|four|five|six|seven|eight|nine|ten) (?:(?:distinct|broad|main|key|core|central|critical|essential|major|separate|discrete|logical|clear|simple|basic|rough|high-level|general|overarching) )?(?:categories|groups|buckets|types|kinds|camps|classes|classifications|clusters|families|cohorts)\\b"
+  - "\\b(?:[Oo]ne|[Tt]wo|[Tt]hree|[Ff]our|[Ff]ive|[Ss]ix|[Ss]even|[Ee]ight|[Nn]ine) (?:of|out of|in) every (?:two|three|four|five|six|seven|eight|nine|ten|dozen|hundred|thousand|million)\\b"
+  - "\\b[Nn]ine times out of ten\\b"
+  # A count of a noun that announces, at the start of a sentence. A noun that "of the" or "of a" completes is left out,
+  # because it already says which: the conditions of the problem.
+  - '\b(?:Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve) (?:(?:key|main|core|central|critical|essential|major|minor|important|basic|common|general|distinct|different|separate|independent|further|more|other|additional|new|small|smaller|simple|open) )?(?:reasons|causes|factors|mechanisms|things|facts|aspects|ideas|concepts|notions|meanings|considerations|conditions|constraints|requirements|rules|questions|answers|issues|challenges|difficulties|obstacles|faults|defects|mistakes|decisions|choices|options|alternatives|approaches|strategies|ways|stages|phases|differences|similarities|advantages|disadvantages|benefits|drawbacks|limitations|caveats|exceptions|observations|remarks|notes|findings|conclusions|consequences|implications|lessons|takeaways|goals|objectives|tasks|changes|improvements|departures|deviations|omissions|examples|kinds|categories|ones)\b(?! (?:of|on|in) (?:the|a|an|its|their|each) )'
+  # A short count that ends in a colon, unless it counts things that the package draws or computes.
+  - '\b(?:Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve) (?!of\b)(?!(?:[a-z-]+ ){0,2}(?:wires?|strands?|cables?|cores?|conductors?|terminals?|strips?|layers?|tubes?|regions?|designs?|circles?|rings?|arcs?|ellipses|curves?|contours?|rectangles?|points?|lengths?|turns?|frequencies|modes?|helices|parts?)\b)[^.!?:\n]{0,60}:'
+tests:
+  - name: count of wires
+    input: "Two wires on a line lie a pitch apart about the center."
+    want: ""
+  - name: count of qualified cores
+    input: "Three solid cores in one pipe are three conductors."
+    want: ""
+  - name: count of things that no list names
+    input: "Two insulations of one cable touch along the line of centers."
+    want: ""
+  - name: count that points back
+    input: "The three definitions agree in a homogeneous earth."
+    want: ""
+  - name: wires before a colon
+    input: "Two parallel wires at 1 m:"
+    want: ""
+  - name: announced list
+    input: "Two reasons explain the choice of the size."
+    contains: Project.CataphoricForecasting
+  - name: announced factors
+    input: "Three factors drive the cost of a mesh."
+    contains: Project.CataphoricForecasting
+  - name: announced with an adjective
+    input: "Two further facts settle the order."
+    contains: Project.CataphoricForecasting
+  - name: list after a colon
+    input: "Three checks remain:"
+    contains: Project.CataphoricForecasting

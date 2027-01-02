@@ -2,7 +2,7 @@
     Formula(Val(:visacro1987); options...)
 
 Conductivity and relative permittivity of an earth layer as functions of the frequency, by
-the empirical law of Visacro and Portela [Visacro1987](@cite).
+the empirical relations of Visacro and Portela [Visacro1987](@cite).
 
 The relative permittivity and the conductivity of the layer at the frequency ``f`` are
 
@@ -26,46 +26,24 @@ A computation warns outside 40 Hz to 2 MHz [Visacro1987, Pascoalato2021](@cite).
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(electric, f)` returns the electrical properties described by the relation at `f`.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:visacro1987})
 
-defaults(::Type{Formula{:visacro1987}}) = (normalization_frequency = 100.0,)
+function defaults(::Type{Formula{:visacro1987}})
+    (normalization_frequency = (
+        default = 100.0, range = OpenInterval(0.0, Inf)),)
+end
 domain(::Formula{:visacro1987}) = (frequencies = 40.0 .. 2.0e6,)
 
-validate(formula::Formula{:visacro1987}, ::Type{EarthLayer}) = formula
-
-function (formula::Formula{:visacro1987})(layer::EarthLayer{T}, f::T) where {T <: Real}
+function (formula::Formula{:visacro1987})(electric::Electric{T}, f::T) where {T <: Real}
     f_0 = convert(T, formula.options.normalization_frequency)
-    σ_low = inv(layer.rho)
+    σ_low = inv(electric.ρ)
     ε_r = convert(T, 2.34e6) * σ_low^convert(T, 0.535) * f^convert(T, -0.597)
     σ = σ_low * (f / f_0)^convert(T, 0.072)
     ρ = inv(σ)
-    return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the law.
-
-# Arguments
-
-- `options`: options of `Formula{:visacro1987}`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for a nonpositive `normalization_frequency`.
-"""
-function validate(options::FormulationOptions{Formula{:visacro1987}})
-    options.normalization_frequency > 0 || throw(ArgumentError(
-        "Visacro–Portela normalization_frequency must be positive [Hz]"))
-    return options
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

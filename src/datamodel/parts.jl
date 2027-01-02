@@ -1,13 +1,15 @@
 """
 $(TYPEDEF)
 
-Supertype of the declared parts of a cable: a region, or a node in which parts are layered,
-named, repeated, laid, grouped or enclosed. The parameter `T` is the number type of the part
-and of the parts inside it.
+Supertype of the parts of a cable, in the number type `T`. A [`Solid`](@ref) is one piece. A
+[`Group`](@ref) is parts around one another. In a [`Stranded`](@ref) part, pieces lie side by
+side and act as one, and in an [`Enclosure`](@ref) each acts on its own. A
+[`Terminal`](@ref) assigns the metal of a part to one conductor.
 """
 abstract type AbstractCablePart{T <: Real} end
 
 Base.eltype(::AbstractCablePart{T}) where {T} = T
+
 # A part in the number type `T`: itself, or its numbers converted.
 function Base.convert(::Type{AbstractCablePart{T}}, part::AbstractCablePart{T}) where {T <:
                                                                                        Real}
@@ -24,934 +26,470 @@ const CONDUCTOR = Material{<:Real, :conductor}
 """
 $(TYPEDEF)
 
-Declare a part of one material in one cross-section.
+Represent one solid piece of a cable, a region: one cross-section of one material. The
+cross-section is the actual one, in the frame in which the region lies. A region follows the
+cable straight, or on one helix or more: the wire of a stranded core that is laid with other
+cores follows a helix about the axis of its core and one about the axis of the cable. A
+straight region has no helix. The function [`overlength`](@ref) returns the length of the path
+per unit length of the cable.
 
 $(TYPEDFIELDS)
 """
-struct Region{T <: Real, P <: Union{AbstractPrimitive{T}, Offset{T}}, M <: Material{T}} <:
-       AbstractCablePart{T}
+struct Solid{T <: Real, S <: AbstractShape{T}, M <: Material{T}} <: AbstractCablePart{T}
     "Name of the region within the cable."
     tag::Symbol
-    "Declared cross-section: a primitive, or an offset from the outline of the part inside."
-    primitive::P
+    "Cross-section, in the frame of the part, the cable or the system in which the region lies."
+    shape::S
     "Material of the region. Whether the region conducts depends on its class."
     material::M
+    """
+    Helices that the region follows, each as `circle => lay`: the circle on which its path winds,
+    in the frame of `shape`, and its lay there, negative for a left-hand helix.
+    """
+    helices::Vector{Pair{Circular{T}, Union{LayRatio{T}, Pitch{T}, LayAngle{T}}}}
+    function Solid{T}(tag::Symbol, shape::AbstractShape, material::Material,
+            helices) where {T <: Real}
+        number = Base.Fix1(convert, T)
+        S = shape isa AbstractShape{T} ? shape : map(number, shape)
+        M = convert(Material{T}, material)
+        H = Pair{Circular{T}, Union{LayRatio{T}, Pitch{T}, LayAngle{T}}}
+        laid = H[map(number, circle) => map(number, lay) for (circle, lay) in helices]
+        return new{T, typeof(S), typeof(M)}(tag, S, M, laid)
+    end
 end
 
-# A cross-section and a material of two number types are brought to the type they promote to.
-function Region(tag::Symbol, primitive::Union{AbstractPrimitive, Offset}, material::Material)
-    T = promote_type(eltype(primitive), eltype(material))
-    p = map(Base.Fix1(convert, T), primitive)
-    m = convert(Material{T}, material)
-    return Region{T, typeof(p), typeof(m)}(tag, p, m)
+"""
+$(TYPEDSIGNATURES)
+
+Return the region `tag` of the cross-section `shape` and of `material`. It follows each of the
+`helices`, given as `circle => lay`. The numbers are brought to the type they promote to.
+"""
+function Solid(tag::Symbol, shape::AbstractShape, material::Material,
+        helices::AbstractVector{<:Pair})
+    T = mapreduce(helix -> promote_type(eltype(first(helix)), eltype(last(helix))),
+        promote_type, helices; init = promote_type(eltype(shape), eltype(material)))
+    return Solid{T}(tag, shape, material, helices)
+end
+function Solid(tag::Symbol, shape::AbstractShape, material::Material)
+    return Solid{promote_type(eltype(shape), eltype(material))}(tag, shape, material, Pair[])
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the overlength of the region `part`, the length of its path per unit length of the cable:
+the product of the overlengths of its helices.
+"""
+function overlength(part::Solid{T}) where {T}
+    return prod(((circle, lay),) -> overlength(lay, circle.r)::T, part.helices; init = one(T))
 end
 
 """
 $(TYPEDEF)
 
-Represent one region at its placement in a cable or a system: its declaration and its
-resolved cross-section. It is the leaf of a resolved part.
+Represent parts that lie around one another, from the inside out, with no filler between
+them, such as an insulated core or the whole cable. Each part of a group is one tube of the
+coaxial model.
 
 $(TYPEDFIELDS)
 """
-struct CablePart{T <: Real, R <: Region{T}, S <: AbstractShape{T}} <: AbstractCablePart{T}
-    "Declared region."
-    source::R
-    "Resolved cross-section in the frame of the part, the cable or the system in which the region is placed."
-    shape::S
-end
-
-# A region resolves its primitive against the outline of the parts inside it. Each part adds
-# the regions that it places to `regions`, in the frame that it resolves in. It returns its
-# resolved part and its outline as a pair.
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, region::Region{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    shape = resolve(outline, region.primitive)
-    push!(regions, CablePart(region, shape))
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(last(regions), boundary(shape))
-end
-
-# An offset is a distance from the outline of the part before it in its stack, and a first
-# part has none. The fill of a first group or enclosure is such a region.
-function resolve(::EmptyBoundary, region::Region{T, <:Offset{T}}, ::Vector{<:CablePart{T}}) where {T <:
-                                                                                                   Real}
-    throw(ArgumentError(
-        "the region :$(region.tag) declares an Offset from the outline of the part before it in its stack, " *
-        "and a first part has none; a first part declares its cross-section as a primitive, such as a Circular"))
-end
-function resolve(outline::EmptyBoundary, fill::Region{T, <:Offset{T}}, ::AbstractCablePart,
-        regions::Vector{<:CablePart{T}}) where {T <: Real}
-    return resolve(outline, fill, regions)
-end
-
-# A leaf of the resolved part takes the next placed region of the cable. A conductive leaf
-# also lists the number of its region in `rows.conductive`.
-function resolve(rows::NamedTuple, scope::Vector{Int}, ::CablePart)
-    push!(rows.regions, rows.placed[length(rows.regions) + 1])
-    return rows
-end
-function resolve(rows::NamedTuple, scope::Vector{Int},
-        ::CablePart{T,
-            <:Region{
-                T, <:Union{AbstractPrimitive{T}, Offset{T}}, <:Material{T, :conductor}}}) where {T <:
-                                                                                                 Real}
-    push!(rows.regions, rows.placed[length(rows.regions) + 1])
-    push!(rows.conductive, length(rows.regions))
-    return rows
-end
-
-"""
-$(TYPEDEF)
-
-Layer parts outward. Each part is resolved against the outline of the parts inside it.
-
-$(TYPEDFIELDS)
-"""
-struct Stack{T <: Real} <: AbstractCablePart{T}
+struct Group{T <: Real} <: AbstractCablePart{T}
     "Parts from the inside out."
-    items::Vector{AbstractCablePart{T}}
-    function Stack{T}(items::Vector{AbstractCablePart{T}}) where {T <: Real}
-        return validate(new{T}(items))
-    end
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Layer `items` outward, from the inside out.
-
-# Errors
-
-- Throws `ArgumentError` when no part is given.
-"""
-function Stack(items::Vararg{AbstractCablePart, N}) where {N}
-    T = promote_type(map(eltype, items)...)
-    return Stack{T}(AbstractCablePart{T}[items...])
-end
-
-function validate(stack::Stack)
-    isempty(stack.items) && throw(ArgumentError("Stack.items must hold at least one part"))
-    return stack
-end
-
-# Each part of a stack resolves against the outline of the parts inside it. A stack inside
-# the stack gives its parts to it in their order, and so does the stack of a terminal with
-# its layers. The resolved stack contains no stack.
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, stack::Stack{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    items = AbstractCablePart{T}[]
-    for item in stack.items
-        resolved = resolve(outline, item, regions)::Pair{
-            AbstractCablePart{T}, AbstractShape{T}}
-        push!(items, resolved.first)
-        outline = resolved.second
-    end
-    k = findfirst(item -> item isa Stack, items)
-    while k !== nothing
-        splice!(items, k, items[k].items)
-        k = findfirst(item -> item isa Stack, items)
-    end
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(Stack{T}(items), outline)
-end
-
-function resolve(rows::NamedTuple, scope::Vector{Int}, stack::Stack)
-    foreach(item -> resolve(rows, scope, item), stack.items)
-    return rows
-end
-
-"""
-$(TYPEDEF)
-
-Assign the conductive regions of a part to one terminal, identified by its name within its
-scope. The regions of one terminal form one node of the circuit. A terminal around a part
-includes the conductive regions of each terminal inside it, the copies of a repeat included,
-and the parts of one name in one scope share one terminal.
-
-The dielectric layers of the conductor of a terminal can be listed with it, in a
-[`Stack`](@ref). Each declaration is resolved to one form in the design. The conductive
-parts of the terminal that follow one another are its conductor, and the resolved terminal
-contains them alone. Each dielectric part is resolved as a layer of the stack around the
-terminal. A terminal contains a conductive region.
-
-$(TYPEDFIELDS)
-"""
-struct Terminal{T <: Real, P <: AbstractCablePart{T}} <: AbstractCablePart{T}
-    "Name that identifies the terminal within its scope."
-    name::Symbol
-    "Part whose conductive regions belong to the terminal."
-    part::P
-end
-
-# A terminal around one part resolves to itself around the resolved part.
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, terminal::Terminal{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    resolved = resolve(outline, terminal.part, regions)
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Terminal(terminal.name, resolved.first), resolved.second)
-end
-
-# The parts of a terminal around a stack resolve as those of a stack do. Its conductive
-# parts that follow one another are one conductor, and the resolved terminal contains them
-# alone: one part, or their stack. A dielectric part of the terminal is a layer beside the
-# terminal, in its place. The terminal then resolves to the stack of its conductor and its
-# layers. Conductive parts with a dielectric part between them resolve to one terminal of
-# the name on each side of it.
-function resolve(outline::Union{EmptyBoundary, AbstractShape},
-        terminal::Terminal{T, <:Union{Stack{T}, Terminal{T}}},
-        regions::Vector{<:CablePart{T}}) where {T <: Real}
-    items, metal = AbstractCablePart{T}[], Bool[]
-    outline = resolve(items, metal, outline, terminal.part, regions)
-    any(metal) || throw(ArgumentError(
-        "the terminal :$(terminal.name) does not contain a conductive region"))
-    # The terminal of each run of conductive parts takes the place of the run in `items`.
-    # `n` counts the items that are in place, and the run in progress begins at `start`.
-    n, start = 0, 1
-    for k in eachindex(metal)
-        if !metal[k]
-            n += 1
-            items[n] = items[k]
-            start = k + 1
-        elseif k == lastindex(metal) || !metal[k + 1]
-            n += 1
-            items[n] = Terminal(terminal.name,
-                start == k ? items[k] : Stack{T}(items[start:k]))
-        end
-    end
-    resize!(items, n)
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        n == 1 ? first(items) : Stack{T}(items), outline)
-end
-
-# The parts of a terminal, resolved in their order into `items`. `metal` says of each
-# whether it places a conductive region. A stack inside the terminal gives its parts, and a
-# terminal inside it gives the parts of its own to the terminal around it. The type of a
-# region says whether it conducts. Each method returns the outline around its parts.
-function resolve(items::Vector{<:AbstractCablePart}, metal::Vector{Bool},
-        outline::Union{EmptyBoundary, AbstractShape}, stack::Stack,
-        regions::Vector{<:CablePart})
-    for item in stack.items
-        outline = resolve(items, metal, outline, item, regions)
-    end
-    return outline
-end
-function resolve(items::Vector{<:AbstractCablePart}, metal::Vector{Bool},
-        outline::Union{EmptyBoundary, AbstractShape}, terminal::Terminal,
-        regions::Vector{<:CablePart})
-    return resolve(items, metal, outline, terminal.part, regions)
-end
-function resolve(items::Vector{<:AbstractCablePart}, metal::Vector{Bool},
-        outline::Union{EmptyBoundary, AbstractShape}, region::Region,
-        regions::Vector{<:CablePart})
-    resolved = resolve(outline, region, regions)
-    push!(items, resolved.first)
-    push!(metal, false)
-    return resolved.second
-end
-function resolve(items::Vector{<:AbstractCablePart}, metal::Vector{Bool},
-        outline::Union{EmptyBoundary, AbstractShape},
-        region::Region{
-            T, <:Union{AbstractPrimitive{T}, Offset{T}}, <:Material{T, :conductor}},
-        regions::Vector{<:CablePart{T}}) where {T <: Real}
-    resolved = resolve(outline, region, regions)
-    push!(items, resolved.first)
-    push!(metal, true)
-    return resolved.second
-end
-function resolve(items::Vector{<:AbstractCablePart}, metal::Vector{Bool},
-        outline::Union{EmptyBoundary, AbstractShape}, part::AbstractCablePart,
-        regions::Vector{<:CablePart})
-    start = length(regions)
-    resolved = resolve(outline, part, regions)
-    push!(items, resolved.first)
-    push!(metal,
-        findfirst(placed -> placed.source.material isa CONDUCTOR,
-            view(regions, (start + 1):length(regions))) !== nothing)
-    return resolved.second
-end
-
-# A terminal contains a conductive region. The conductive regions of the part leave every
-# terminal inside it and join the terminal of its name in the scope of the part. A terminal
-# inside it, left without regions, has no row. The scope of a row lists the numbers of the
-# sub-cables that contain its terminal, below the cable itself.
-function resolve(rows::NamedTuple, scope::Vector{Int}, terminal::Terminal)
-    start = length(rows.regions)
-    resolve(rows, scope, terminal.part)
-    conductive = rows.conductive[searchsortedfirst(rows.conductive, start + 1):end]
-    name = terminal.name
-    isempty(conductive) && throw(ArgumentError(
-        "the terminal :$name does not contain a conductive region"))
-    own = scope[2:end]
-    named = Int[index
-                for row in rows.terminals
-                if row.name == name && row.scope == own
-                for index in row.regions]
-    kept = [(name = row.name, scope = row.scope,
-                regions = setdiff(row.regions, conductive))
-            for row in rows.terminals
-            if !(row.name == name && row.scope == own)]
-    push!(kept, (name = name, scope = own, regions = sort!(union(named, conductive))))
-    filter!(row -> !isempty(row.regions), kept)
-    append!(empty!(rows.terminals), sort!(kept; by = row -> first(row.regions)))
-    return rows
-end
-
-"""
-$(TYPEDEF)
-
-Repeat a part at the placements of a pattern. The part is declared in its own frame, and
-each copy is placed by the pattern about the center of the enclosing part. A repeated region
-is a strand, and a rectangular strand is bent by the pattern into an annular sector of the
-same area on its course. Each copy is a scope: the terminals declared in the part are
-distinct terminals in every copy. A copy of a part other than a region is a sub-cable of the
-design. The outline of the copies is the circle about the center that contains them.
-
-A resolved repeat contains one copy in its own frame, and its pattern is the list of the
-placements of the copies.
-
-$(TYPEDFIELDS)
-"""
-struct Repeat{T <: Real,
-    P <: Union{AbstractLayoutPattern{T}, AbstractVector{Placement{T}}},
-    R <: AbstractCablePart{T}} <: AbstractCablePart{T}
-    "Pattern of the placements of the copies, or the placements themselves in a resolved repeat."
-    pattern::P
-    "Part copied at each placement of the pattern."
-    part::R
-end
-
-# A pattern and a part of one number type are built by Julia's own constructor, stated here
-# so that it comes before the promoting method.
-function Repeat(pattern::P, part::R) where {
-        T <: Real, P <: AbstractLayoutPattern{T}, R <: AbstractCablePart{T}}
-    return Repeat{T, P, R}(pattern, part)
-end
-# A pattern and a part of two number types are brought to the type they promote to.
-function Repeat(pattern::AbstractLayoutPattern, part::AbstractCablePart)
-    T = promote_type(eltype(pattern), eltype(part))
-    p = map(Base.Fix1(convert, T), pattern)
-    r = convert(AbstractCablePart{T}, part)
-    return Repeat{T, typeof(p), typeof(r)}(p, r)
-end
-
-# A copy at the center of the cable has no part inside it.
-validate(shape::AbstractShape, ::Repeat, ::EmptyBoundary) = shape
-
-# A copy lies outside the outline of the parts inside the repeat.
-function validate(shape::AbstractShape, repeat::Repeat, outline::AbstractShape)
-    radius = support(outline)
-    distance(shape) + tolerance(radius) >= radius || throw(DomainError(distance(shape),
-        "a copy in a repeat must not enter the part inside it, of outer radius $radius m"))
-    return shape
-end
-
-# The pattern places a strand, and it bends a rectangular strand into an annular sector on
-# its course.
-function resolve(outline::Union{EmptyBoundary, AbstractShape},
-        repeat::Repeat{T, <:AbstractLayoutPattern{T}, <:Region{T}},
-        regions::Vector{<:CablePart{T}}) where {T <: Real}
-    course = placements(resolve(outline, repeat.pattern, repeat.part.primitive),
-        repeat.part.primitive)
-    shapes = [validate(resolve(at, course.shape), repeat, outline)
-              for at in course.placements]
-    append!(regions, [CablePart(repeat.part, shape) for shape in shapes])
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Repeat(course.placements, CablePart(repeat.part, course.shape)),
-        Circular(maximum(support, shapes)))
-end
-
-# The pattern places a composite part by its outline. The part resolves once, in its own
-# frame, and every region of every copy lies outside the part inside the repeat.
-function resolve(outline::Union{EmptyBoundary, AbstractShape},
-        repeat::Repeat{T, <:AbstractLayoutPattern{T}},
-        regions::Vector{<:CablePart{T}}) where {T <: Real}
-    inner = CablePart{T}[]
-    resolved = resolve(EmptyBoundary(), repeat.part, inner)::Pair{
-        AbstractCablePart{T}, AbstractShape{T}}
-    # Inference knows the outline of the part and of each copy only as `AbstractShape{T}`. A
-    # direct call makes Julia compile `placements` and `validate` for those abstract types.
-    # That code calls functions of Base, such as `float`, on numbers of abstract type. A
-    # package such as StaticArrays or Makie adds methods to them, and Julia then discards
-    # that code and its precompiled copy. Julia infers no call of a function read from a
-    # `Ref{Any}`, so it compiles `placements` and `validate` at run time for the concrete
-    # types alone. `test/workload.jl` fails on a recompiled method of the package.
-    course = Ref{Any}(placements)[](
-        resolve(outline, repeat.pattern, resolved.second),
-        resolved.second)
-    at = course.placements::Vector{Placement{T}}
-    copies = CablePart{T}[CablePart(placed.source,
-                              Ref{Any}(validate)[](
-                                  resolve(at[k], placed.shape), repeat, outline))
-                          for k in eachindex(at) for placed in inner]
-    append!(regions, copies)
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Repeat(at, resolved.first),
-        Circular(maximum(placed -> support(placed.shape)::T, copies)))
-end
-
-# Each copy of a strand is a region of the sub-cable around the repeat.
-function resolve(rows::NamedTuple, scope::Vector{Int},
-        repeat::Repeat{T, <:AbstractVector{Placement{T}}, <:CablePart{T}}) where {T <: Real}
-    start = length(rows.regions)
-    foreach(at -> resolve(rows, scope, repeat.part), repeat.pattern)
-    push!(rows.repeats,
-        (placements = repeat.pattern,
-            copies = [index:index for index in (start + 1):length(rows.regions)]))
-    return rows
-end
-
-# Each copy of a composite part is a sub-cable. The row of the repeat precedes those of its
-# copies.
-function resolve(rows::NamedTuple, scope::Vector{Int},
-        repeat::Repeat{T, <:AbstractVector{Placement{T}}}) where {T <: Real}
-    copies = UnitRange{Int}[]
-    push!(rows.repeats, (placements = repeat.pattern, copies = copies))
-    for at in repeat.pattern
-        start = length(rows.regions)
-        resolve(rows, scope, at => repeat.part)
-        push!(copies, (start + 1):length(rows.regions))
-    end
-    return rows
-end
-
-# A component at its placement is a sub-cable, with the next number of `rows.scopes`. The
-# terminals declared in it take that number as their innermost scope. The component lists
-# its rows in its own frame. The placement then puts the repeats inside it in the enclosing
-# frame.
-function resolve(rows::NamedTuple, scope::Vector{Int},
-        member::Pair{<:Placement, <:AbstractCablePart})
-    at, part = member
-    push!(rows.scopes, length(rows.scopes) + 1)
-    repeats = length(rows.repeats)
-    resolve(rows, [scope; last(rows.scopes)], part)
-    for index in (repeats + 1):length(rows.repeats)
-        nested = rows.repeats[index]
-        rows.repeats[index] = (
-            placements = [at * placement for placement in nested.placements],
-            copies = nested.copies)
-    end
-    return rows
-end
-
-"""
-$(TYPEDEF)
-
-Describe one unit of cable: its parts from the inside out, in its own frame. A single-core
-cable is one assembly. A cable of several cores in one filler under one jacket is one
-assembly too. Each of its cores is a [`Stack`](@ref) in that filler. Each design is one
-assembly, which [`build`](@ref) makes from the parts of the design. A cable that lies apart
-from others inside an [`Enclosure`](@ref), such as a cable of a pipe, is an assembly among
-its components.
-
-The parts of an assembly are resolved as those of a stack.
-
-$(TYPEDFIELDS)
-"""
-struct Assembly{T <: Real} <: AbstractCablePart{T}
-    "Parts of the cable, from the inside out."
     parts::Vector{AbstractCablePart{T}}
-    function Assembly{T}(parts::Vector{AbstractCablePart{T}}) where {T <: Real}
-        return validate(new{T}(parts))
-    end
+    Group{T}(parts::AbstractVector) where {T <: Real} = new{T}(parts)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Describe the cable of `parts`, from the inside out.
+Return the group of `parts`, from the inside out. A group among them gives its parts to the
+whole in their order. The parts are brought to the number type they promote to.
 
 # Errors
 
 - Throws `ArgumentError` when `parts` is empty.
+- Throws `DomainError` when the part inside an annulus reaches beyond its bore.
 """
-function Assembly(parts::Vararg{AbstractCablePart, N}) where {N}
+function Group(parts::Vararg{AbstractCablePart, N}) where {N}
+    isempty(parts) && throw(ArgumentError("Group.parts must hold at least one part"))
     T = promote_type(map(eltype, parts)...)
-    return Assembly{T}(AbstractCablePart{T}[parts...])
-end
-
-function validate(assembly::Assembly)
-    isempty(assembly.parts) &&
-        throw(ArgumentError("Assembly.parts must hold at least one part"))
-    return assembly
-end
-
-# An assembly resolves as the stack of its parts.
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, assembly::Assembly{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    resolved = resolve(outline, Stack{T}(assembly.parts), regions)
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Assembly{T}((resolved.first::Stack{T}).items), resolved.second)
-end
-
-function resolve(rows::NamedTuple, scope::Vector{Int}, assembly::Assembly)
-    foreach(part -> resolve(rows, scope, part), assembly.parts)
-    return rows
-end
-
-# A component of an enclosure lies apart from its other components when there is no part
-# inside the enclosure.
-function validate(shape::AbstractShape,
-        ::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, circle::Circular,
-        others::AbstractVector, ::EmptyBoundary)
-    shape ⊆ PerforatedShape(circle, others) || throw(DomainError(shape,
-        "a component of an enclosure must not overlap another component or the part inside the enclosure"))
-    return shape
-end
-
-# A component lies apart from the other components and the part inside the enclosure.
-function validate(shape::AbstractShape,
-        ::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, circle::Circular,
-        others::AbstractVector, inner::AbstractShape)
-    shape ⊆ PerforatedShape(circle, [inner; others]) ||
-        throw(DomainError(shape,
-            "a component of an enclosure must not overlap another component or the part inside the enclosure"))
-    return shape
-end
-
-# The components of an enclosure resolve each in its own frame, and its placement puts its
-# regions in the frame of the enclosure. The components lie apart from each other and
-# outside the part inside the enclosure. The outline is the circle about the center that
-# contains their regions.
-function resolve(outline::Union{EmptyBoundary, AbstractShape},
-        components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}},
-        regions::Vector{<:CablePart})
-    T = mapreduce(component -> eltype(component.first), promote_type, components)
-    inner = [CablePart{T}[] for component in components]
-    resolved = [resolve(EmptyBoundary(), part, own)::Pair{
-                    AbstractCablePart{T}, AbstractShape{T}}
-                for ((at, part), own) in zip(components, inner)]
-    outlines = AbstractShape{T}[resolve(component.first, part.second)
-                                for (component, part) in zip(components, resolved)]
-    copies = CablePart{T}[CablePart(placed.source, resolve(at, placed.shape))
-                          for ((at, part), own) in zip(components, inner) for placed in own]
-    circle = Circular(maximum(placed -> support(placed.shape)::T, copies))
-    # Inference knows each outline only as an `AbstractShape{T}`. A direct call makes Julia
-    # compile `validate` for those abstract types. That code calls functions of Base, such
-    # as `float`, on numbers of abstract type. A package such as StaticArrays or Makie adds
-    # methods to them, and Julia then discards that code and its precompiled copy. Julia
-    # infers no call of a function read from a `Ref{Any}`, so it compiles `validate` at run
-    # time for the concrete types alone. `test/workload.jl` fails on a recompiled method of
-    # the package.
-    for (k, shape) in enumerate(outlines)
-        others = AbstractShape{T}[other for (j, other) in enumerate(outlines) if j != k]
-        Ref{Any}(validate)[](shape, components, circle, others, outline)
+    flat = AbstractCablePart{T}[]
+    for given in parts
+        part = convert(AbstractCablePart{T}, given)::AbstractCablePart{T}
+        part isa Group ? append!(flat, part.parts) : push!(flat, part)
     end
-    append!(regions, copies)
-    return Pair{Any, AbstractShape{T}}(
-        Tuple(component.first => part.first
-        for (component, part) in zip(components, resolved)),
-        circle)
+    for k in 2:length(flat)
+        validate(flat[k], boundary(flat[k - 1]))
+    end
+    return Group{T}(flat)
 end
 
-function resolve(rows::NamedTuple, scope::Vector{Int},
-        components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}})
-    foreach(component -> resolve(rows, scope, component), components)
-    return rows
+# A part of a group lies around the outline `inner` of the part inside it. The bore of an
+# annulus has the center of the annulus, so that outline lies within the bore. Any other
+# cross-section has the outline inside it as a hole, wherever that outline lies.
+function validate(annulus::Tubular, inner::AbstractShape)
+    inner ⊆ Circular(annulus.ri, annulus.at) || throw(DomainError(annulus.at,
+        "an annulus of a group lies around the part inside it: that part reaches beyond " *
+        "the bore of radius $(annulus.ri) m about the center of the annulus"))
+    return annulus
 end
+validate(shape::PerforatedShape, inner::AbstractShape) = validate(shape.outer, inner)
+validate(shape::AbstractShape, ::AbstractShape) = shape
+validate(part::Solid, inner::AbstractShape) = validate(part.shape, inner)
+validate(group::Group, inner::AbstractShape) = validate(first(group.parts), inner)
 
 """
 $(TYPEDEF)
 
-Lay the copies of a repeat along the cable. Each copy follows the helix about the center of
-the repeat, at the lay radius of its centroid:
-
-```math
-r = \\lvert \\mathbf c \\rvert,
-```
-
-where ``\\mathbf c`` is the centroid of the outline of the copy, in \\[m\\] from that center.
-The helix has the [`pitch`](@ref) and [`overlength`](@ref) at that radius, the pitch signed
-by the direction of the helix. A copy at the radius 0 lies straight, with an infinite pitch
-and an overlength of 1.
-
-A lay over one region is the declaration of a laid conductor by the one region that
-represents its metal. The resistance of the region includes the overlength of the metal, and
-the turns of its current per unit length are those of the helix. For a helix declared by a
-lay ratio or a lay angle, they are those at the outer radius of the region.
+Represent the parts of one conductor. The conductive regions of `part` are connected and
+form the conductor of the terminal `name`.
 
 $(TYPEDFIELDS)
 """
-struct Lay{T <: Real, R <: Union{Repeat{T}, Region{T}, CablePart{T}},
-    H <: Helix{<:Union{LayRatio{T}, Pitch{T}, LayAngle{T}}, T}} <: AbstractCablePart{T}
-    "Helix that the copies follow."
-    helix::H
-    "Repeat whose copies are laid along the helix, or the one region representing a laid conductor."
-    part::R
-end
-
-# A helix and a part of two number types are brought to the type they promote to.
-function Lay(helix::Helix, part::Union{Repeat, Region, CablePart})
-    T = promote_type(eltype(helix), eltype(part))
-    h = map(Base.Fix1(convert, T), helix)
-    r = convert(AbstractCablePart{T}, part)
-    return Lay{T, typeof(r), typeof(h)}(h, r)
-end
-
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, lay::Lay{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    resolved = resolve(outline, lay.part, regions)
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(Lay(lay.helix, resolved.first), resolved.second)
-end
-
-# A lay adds the rows of its part.
-resolve(rows::NamedTuple, scope::Vector{Int}, lay::Lay) = resolve(rows, scope, lay.part)
-
-"""
-$(TYPEDEF)
-
-Gather the primitives of one conductor, or of one dielectric layer, in a container and fill
-the space between them with a material. The [`Terminal`](@ref) of a conductor encloses its
-group, and a group contains no terminal. The container is declared as the primitive of the
-fill region. The primitive is the container itself, or an offset from the outline of the
-part before the group in its stack. The fill occupies the container without the outlines of
-the outermost regions of its contents, those that lie inside no other content's outline.
-[`build`](@ref) throws `DomainError` for an empty hollow inside such an outline, as for a
-gap.
-
-The container is a primitive or a resolved cross-section. Its outline is the outline of the
-group, and `⊆` tests whether each content lies within it.
-
-$(TYPEDFIELDS)
-"""
-struct Group{T <: Real, F <: Union{Region{T}, CablePart{T}}, C <: AbstractCablePart{T}} <:
-       AbstractCablePart{T}
-    "Region of the fill material, whose primitive is the declaration of the container."
-    fill::F
-    "Primitives inside the container."
-    contents::C
-end
-
-# A fill and its contents of two number types are brought to the type they promote to.
-function Group(fill::Union{Region, CablePart}, contents::AbstractCablePart)
-    T = promote_type(eltype(fill), eltype(contents))
-    f = convert(AbstractCablePart{T}, fill)
-    c = convert(AbstractCablePart{T}, contents)
-    return Group{T, typeof(f), typeof(c)}(f, c)
-end
-
-"""
-$(TYPEDEF)
-
-Contain components in a filler, such as the cores of a cable or the cables of a pipe. Each
-component is a part in its own frame at its [`Placement`](@ref) in the frame of the
-enclosure, as `Placement(x, y) => part`. A core of the cable around the enclosure is a
-[`Stack`](@ref), and a cable that lies apart from the others is an [`Assembly`](@ref). A
-[`Repeat`](@ref) of a part, laid or straight, is one component for each copy. Each
-component is a scope: the terminals declared in it are distinct terminals of the design.
-The components lie apart from each other and outside the part inside the enclosure.
-
-The container is declared as the primitive of the fill region. The primitive is the
-container itself, or an offset from the outline of the part before the enclosure in its
-stack. The fill occupies the container without the outlines of the outermost regions of its
-components, those that lie inside no other outline. [`build`](@ref) throws `DomainError` for
-an empty hollow inside such an outline, as for a gap.
-
-The container is a primitive or a resolved cross-section. Its outline is the outline of the
-enclosure, and `⊆` tests whether each component lies within it.
-
-$(TYPEDFIELDS)
-"""
-struct Enclosure{T <: Real, F <: Union{Region{T}, CablePart{T}},
-    C <:
-    Union{Tuple{Vararg{Pair{Placement{T}, <:AbstractCablePart{T}}}}, Repeat{T}, Lay{T}}} <:
-       AbstractCablePart{T}
-    "Region of the fill material, whose primitive is the declaration of the container."
-    fill::F
-    "Components inside the container: placed parts, or a repeat of copies at the placements of its pattern."
-    components::C
+struct Terminal{T <: Real, P <: AbstractCablePart{T}} <: AbstractCablePart{T}
+    "Name that identifies the terminal within its cable."
+    name::Symbol
+    "Part whose conductive regions belong to the terminal."
+    part::P
+    function Terminal{T}(name::Symbol, part::P) where {T <: Real, P}
+        return new{T, P}(name, part)
+    end
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Contain the placed parts `components` in the filler of the region `fill`.
+Return the terminal `name` of the conductor `part`.
+
+# Errors
+
+- Throws `ArgumentError` when `name` contains a colon.
+- Throws `ArgumentError` when `part` contains no conductive region.
+- Throws `ArgumentError` when `part` is a group with a dielectric part. The dielectric is
+  declared as a part of its own, as in `Group(Terminal(:core, conductor), insulation)`.
 """
-function Enclosure(fill::Union{Region, CablePart},
-        components::Pair{<:Placement, <:AbstractCablePart}...)
-    return Enclosure(fill, components)
+function Terminal(name::Symbol, part::AbstractCablePart{T}) where {T}
+    # A group of one part is that part: one conductor has one tree, with or without the group.
+    part isa Group && length(part.parts) == 1 && return Terminal(name, only(part.parts))
+    # The label `cable:1:core` of a conductor separates the cable and the name by a colon.
+    occursin(':', String(name)) && throw(ArgumentError(
+        "the name \"$name\" of a terminal contains a colon, which separates the cable and the " *
+        "name in the label of a conductor. Write \"$(replace(String(name), ':' => '_'))\""))
+    any(region -> region.material isa CONDUCTOR, regions(part)) || throw(ArgumentError(
+        "the terminal :$name does not contain a conductive region"))
+    return Terminal{T}(name, validate(part, name))
 end
 
-# A fill and components of one number type are built by Julia's own constructor, stated here
-# for a repeat and for placed parts so that it comes before the promoting method of each.
-function Enclosure(fill::F,
-        components::C) where {
-        T <: Real, F <: Union{Region{T}, CablePart{T}}, C <: Union{Repeat{T}, Lay{T}}}
-    return Enclosure{T, F, C}(fill, components)
-end
-function Enclosure(fill::F,
-        components::C) where {T <: Real, F <: Union{Region{T}, CablePart{T}},
-        C <: Tuple{Vararg{Pair{Placement{T}, <:AbstractCablePart{T}}}}}
-    return Enclosure{T, F, C}(fill, components)
-end
-# A fill and components of two number types are brought to the type they promote to.
-function Enclosure(fill::Union{Region, CablePart}, components::Union{Repeat, Lay})
-    T = promote_type(eltype(fill), eltype(components))
-    f = convert(AbstractCablePart{T}, fill)
-    c = convert(AbstractCablePart{T}, components)
-    return Enclosure{T, typeof(f), typeof(c)}(f, c)
-end
-function Enclosure(fill::Union{Region, CablePart},
-        components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}})
-    T = mapreduce(pair -> promote_type(eltype(pair.first), eltype(pair.second)),
-        promote_type, components; init = eltype(fill))
-    f = convert(AbstractCablePart{T}, fill)
-    c = map(
-        pair -> convert(Placement{T}, pair.first) => convert(AbstractCablePart{T}, pair.second), components)
-    return Enclosure{T, typeof(f), typeof(c)}(f, c)
-end
-
-# A region inside a group or an enclosure lies within the container of its fill.
-function validate(shape::AbstractShape, fill::Region, container::AbstractShape)
-    shape ⊆ container || throw(DomainError(support(shape),
-        "a region inside :$(fill.tag) must lie within its container"))
-    return shape
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Resolve the fill of a group around its contents, or of an enclosure around its components.
-The fill occupies its container minus the contents' outlines. The holes are the outlines of
-the outermost regions of the contents, and those regions are identified in the resolved
-contents. Each region of the contents lies within the container, by `⊆`. The placed fill
-follows its contents in `regions`.
-
-# Returns
-
-- The pair of the resolved contents and the outline of the fill.
-"""
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region{T},
-        contents::Union{
-            AbstractCablePart, Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    container = resolve(outline, fill.primitive)
-    start = length(regions)
-    resolved = resolve(outline, contents, regions)::Pair{<:Any, <:AbstractShape}
-    # Inference knows the outline of each region only as an `AbstractShape{T}`. A direct
-    # call makes Julia compile `validate` for those abstract types. That code calls
-    # functions of Base, such as `float`, on numbers of abstract type. A package such as
-    # StaticArrays or Makie adds methods to them, and Julia then discards that code and its
-    # precompiled copy. Julia infers no call of a function read from a `Ref{Any}`, so it
-    # compiles `validate` at run time for the concrete types alone. `test/workload.jl` fails
-    # on a recompiled method of the package.
-    for index in (start + 1):length(regions)
-        Ref{Any}(validate)[](regions[index].shape, fill, container)
+# The group of a terminal is the layers of its conductor. Each of them conducts, and none is
+# a terminal of its own.
+function validate(group::Group, name::Symbol)
+    for part in group.parts
+        validate(part, name)
+        any(region -> region.material isa CONDUCTOR, regions(part)) || throw(ArgumentError(
+            "the terminal :$name contains a dielectric part of its group; a Terminal " *
+            "contains the parts of one conductor. Declare the dielectric as a part of " *
+            "its own, as in Group(Terminal(:$name, conductor), insulation)"))
     end
-    holes = AbstractShape{eltype(container)}[boundary(regions[start + k].shape)
-                                             for k in
-                                                 findall(resolve(Bool[], resolved.first))]
-    push!(regions, CablePart(fill, PerforatedShape(container, holes)))
-    return Pair{Any, AbstractShape{T}}(resolved.first, boundary(container))
-end
-
-# A resolved part says which of its regions are outermost, inside no other region of the
-# part. `outermost` takes one value per region, in the order of the regions. A region, a
-# group and an enclosure contain the parts inside them in their stack. The copies of a
-# repeat and the components of an enclosure lie beside those parts.
-resolve(outermost::Vector{Bool}, ::CablePart) = push!(fill!(outermost, false), true)
-function resolve(outermost::Vector{Bool}, group::Group{T, <:CablePart{T}}) where {T <: Real}
-    resolve(outermost, group.contents)
-    return push!(fill!(outermost, false), true)
-end
-function resolve(outermost::Vector{Bool}, enclosure::Enclosure{
-        T, <:CablePart{T}}) where {T <: Real}
-    resolve(outermost, enclosure.components)
-    return push!(fill!(outermost, false), true)
-end
-function resolve(outermost::Vector{Bool}, stack::Stack)
-    foreach(item -> resolve(outermost, item), stack.items)
-    return outermost
-end
-function resolve(outermost::Vector{Bool}, assembly::Assembly)
-    foreach(part -> resolve(outermost, part), assembly.parts)
-    return outermost
-end
-resolve(outermost::Vector{Bool}, terminal::Terminal) = resolve(outermost, terminal.part)
-resolve(outermost::Vector{Bool}, lay::Lay) = resolve(outermost, lay.part)
-function resolve(outermost::Vector{Bool}, repeat::Repeat{
-        T, <:AbstractVector{Placement{T}}}) where {T <: Real}
-    own = resolve(Bool[], repeat.part)
-    foreach(at -> append!(outermost, own), repeat.pattern)
-    return outermost
-end
-function resolve(outermost::Vector{Bool}, components::Tuple{Vararg{Pair{
-        <:Placement, <:AbstractCablePart}}})
-    foreach(
-        component -> append!(outermost, resolve(Bool[], component.second)), components)
-    return outermost
-end
-
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, group::Group{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    resolved = resolve(outline, group.fill, group.contents, regions)
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Group(last(regions), resolved.first::AbstractCablePart{T}), resolved.second)
-end
-
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, enclosure::Enclosure{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    resolved = resolve(outline, enclosure.fill, enclosure.components, regions)
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Enclosure(last(regions),
-            resolved.first::Union{
-                Tuple{Vararg{Pair{Placement{T}, <:AbstractCablePart{T}}}},
-                Repeat{T}, Lay{T}}),
-        resolved.second)
-end
-
-# The fill is the region after its contents.
-function resolve(rows::NamedTuple, scope::Vector{Int}, enclosure::Enclosure)
-    resolve(rows, scope, enclosure.components)
-    return resolve(rows, scope, enclosure.fill)
-end
-function resolve(rows::NamedTuple, scope::Vector{Int}, group::Group)
-    start = length(rows.regions)
-    resolve(rows, scope, group.contents)
-    validate(group,
-        Symbol[row.name for row in rows.terminals if any(>(start), row.regions)])
-    return resolve(rows, scope, group.fill)
-end
-
-# A group is the primitives of one conductor or of one dielectric layer. The terminal of a
-# conductor stands around its group, and a group contains no terminal.
-function validate(group::Group, names::Vector{Symbol})
-    isempty(names) || throw(ArgumentError(
-        "the group :$(group.fill.source.tag) contains the terminal :$(first(names)); " *
-        "a Group is the primitives of one conductor, and its Terminal stands around it, " *
-        "as Terminal(:$(first(names)), Group(fill, contents))"))
     return group
 end
+function validate(terminal::Terminal, name::Symbol)
+    throw(ArgumentError(
+        "the terminal :$name contains the terminal :$(terminal.name); a Terminal is the " *
+        "parts of one conductor"))
+end
+validate(part::Solid, ::Symbol) = part
+validate(terminal::Terminal, inner::AbstractShape) = validate(terminal.part, inner)
 
-# The outline of a resolved part is that of its outermost region, and that of an enclosure is
-# the outline of its fill. The copies of a strand lie in the circle about the center that
-# contains them.
-boundary(placed::CablePart) = boundary(placed.shape)
-function boundary(region::Region{T, <:AbstractPrimitive{T}}) where {T <: Real}
-    boundary(region.primitive)
-end
-boundary(stack::Stack) = boundary(last(stack.items))
-boundary(terminal::Terminal) = boundary(terminal.part)
-boundary(lay::Lay) = boundary(lay.part)
-boundary(group::Group{T, <:CablePart{T}}) where {T <: Real} = boundary(group.fill.shape)
-boundary(enclosure::Enclosure) = boundary(enclosure.fill)
-boundary(assembly::Assembly) = boundary(last(assembly.parts))
-function boundary(repeat::Repeat{
-        T, <:AbstractVector{Placement{T}}, <:CablePart{T}}) where {T <: Real}
-    return Circular(maximum(at -> support(resolve(at, repeat.part.shape)), repeat.pattern))
-end
+"""
+$(TYPEDEF)
 
-# A part equals another of its node when their fields are equal, and equal parts have one
-# hash.
-function Base.:(==)(a::Region, b::Region)
-    return a.tag == b.tag && a.primitive == b.primitive && a.material == b.material
-end
-Base.:(==)(a::CablePart, b::CablePart) = a.source == b.source && a.shape == b.shape
-Base.:(==)(a::Stack, b::Stack) = a.items == b.items
-Base.:(==)(a::Terminal, b::Terminal) = a.name == b.name && a.part == b.part
-Base.:(==)(a::Repeat, b::Repeat) = a.pattern == b.pattern && a.part == b.part
-Base.:(==)(a::Assembly, b::Assembly) = a.parts == b.parts
-Base.:(==)(a::Lay, b::Lay) = a.helix == b.helix && a.part == b.part
-Base.:(==)(a::Group, b::Group) = a.fill == b.fill && a.contents == b.contents
-function Base.:(==)(a::Enclosure, b::Enclosure)
-    return a.fill == b.fill && a.components == b.components
-end
-function Base.hash(region::Region, h::UInt)
-    return hash(region.material, hash(region.primitive, hash(region.tag, hash(:Region, h))))
-end
-function Base.hash(placed::CablePart, h::UInt)
-    return hash(placed.shape, hash(placed.source, hash(:CablePart, h)))
-end
-Base.hash(stack::Stack, h::UInt) = hash(stack.items, hash(:Stack, h))
-function Base.hash(terminal::Terminal, h::UInt)
-    return hash(terminal.part, hash(terminal.name, hash(:Terminal, h)))
-end
-function Base.hash(repeat::Repeat, h::UInt)
-    return hash(repeat.part, hash(repeat.pattern, hash(:Repeat, h)))
-end
-Base.hash(assembly::Assembly, h::UInt) = hash(assembly.parts, hash(:Assembly, h))
-Base.hash(lay::Lay, h::UInt) = hash(lay.part, hash(lay.helix, hash(:Lay, h)))
-function Base.hash(group::Group, h::UInt)
-    return hash(group.contents, hash(group.fill, hash(:Group, h)))
-end
-function Base.hash(enclosure::Enclosure, h::UInt)
-    return hash(enclosure.components, hash(enclosure.fill, hash(:Enclosure, h)))
+Represent parts of one kind that lie side by side in a filler and act as one: the wires of
+one conductor, the segments of a Milliken core, the strips of a tape, or the pieces of one
+dielectric layer. In [`CableData`](@ref) they are one region of one equivalent material.
+The filler is the region `fill`: its cross-section is the container with the outline of each
+part as a hole. A stranded conductor is declared as `Terminal(name, stranded)`. A stranded
+part does not contain a [`Terminal`](@ref).
+
+$(TYPEDFIELDS)
+"""
+struct Stranded{T <: Real} <: AbstractCablePart{T}
+    "Region of the filler. Its cross-section is the container, perforated by the parts."
+    fill::Solid{T}
+    "Parts inside the container."
+    parts::Vector{AbstractCablePart{T}}
+    function Stranded{T}(fill::Solid{T}, parts::AbstractVector) where {T <: Real}
+        new{T}(fill, parts)
+    end
 end
 
-# A region is empty when its cross-section has no width. The declaration of a placed region
-# says so for it, and the fill of a group for the group. A terminal is empty when its part
-# is, and a stack when each of its parts is. An enclosure, an assembly, a repeat or a lay is
-# never empty.
-Base.isempty(region::Region) = isempty(region.primitive)
-Base.isempty(placed::CablePart) = isempty(placed.source)
-Base.isempty(stack::Stack) = all(isempty, stack.items)
+"""
+$(TYPEDEF)
+
+Represent cables that lie side by side in a filler, each on its own: the cores of a cable
+under a common covering, the cables of a pipe or of a duct. It is the space inside the
+covering, without the covering. The filler is the region `fill`: its cross-section is the
+container with the outline of each part as a hole. Each part has its own conductors and its
+own layers, and the parts are not reduced to one region.
+
+$(TYPEDFIELDS)
+"""
+struct Enclosure{T <: Real} <: AbstractCablePart{T}
+    "Region of the filler. Its cross-section is the container, perforated by the parts."
+    fill::Solid{T}
+    "Parts inside the container."
+    parts::Vector{AbstractCablePart{T}}
+    function Enclosure{T}(fill::Solid{T}, parts::AbstractVector) where {T <: Real}
+        return new{T}(fill, parts)
+    end
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the stranded part, or the enclosure, of `parts` in the filler `tag` of `material`,
+whose cross-section is `container` without the parts. The numbers are brought to the type
+they promote to.
+
+# Errors
+
+- Throws `DomainError` when a region of `parts` does not lie within `container`.
+- Throws `DomainError` when two parts overlap.
+- Throws `ArgumentError` when a part of a stranded part contains a terminal.
+"""
+function (::Type{P})(tag::Symbol, container::AbstractShape, material::Material,
+        parts::AbstractVector{<:AbstractCablePart}) where {P <: Union{Stranded, Enclosure}}
+    T = promote_type(eltype(container), eltype(material))
+    for part in parts
+        T = promote_type(T, eltype(part))
+    end
+    # The number type of a vector of parts is known when the part is built, not when its
+    # caller is compiled. A direct call makes Julia compile the part for an unknown number
+    # type. That code calls functions of Base, such as `zero` and `convert`, on that type. A
+    # package such as StaticArrays or IntervalArithmetic adds methods to them, and Julia then
+    # discards that code and its precompiled copy. Julia infers no call of a function read
+    # from a `Ref{Any}`, so it compiles the part at run time for its number type alone.
+    # `test/workload.jl` fails on a recompiled method of the package.
+    return Ref{Any}(P{T})[](tag, container, material, parts)::P{T}
+end
+function (::Type{P})(tag::Symbol, container::AbstractShape, material::Material,
+        parts::AbstractVector{<:AbstractCablePart}) where {
+        T <: Real, P <: Union{Stranded{T}, Enclosure{T}}}
+    inside = AbstractCablePart{T}[convert(AbstractCablePart{T}, part) for part in parts]
+    P <: Stranded && foreach(part -> validate(Stranded, part, tag), inside)
+    C = container isa AbstractShape{T} ? container : map(Base.Fix1(convert, T), container)
+    # Inference knows the outline of each region only as an `AbstractShape{T}`, and
+    # `issubset` and `isdisjoint` are called through a `Ref{Any}` for the reason given above.
+    foreach(inside) do part
+        foreach(part) do region
+            Ref{Any}(issubset)[](region.shape, C)::Bool || throw(DomainError(
+                far(region.shape), "a region inside :$tag must lie within its container"))
+        end
+    end
+    holes = AbstractShape{T}[boundary(part) for part in inside]
+    for j in eachindex(inside), k in (j + 1):lastindex(inside)
+
+        Ref{Any}(isdisjoint)[](holes[j], holes[k])::Bool ||
+            throw(DomainError(holes[k], "a part inside :$tag must not overlap another part"))
+    end
+    fill = Solid(tag, PerforatedShape(C, holes), convert(Material{T}, material))
+    return P(fill, inside)
+end
+
+# The strands are the parts of one conductor or of one dielectric layer. They do not contain a
+# terminal, or an enclosure, whose parts are cables.
+validate(::Type{Stranded}, part::Union{Solid, Stranded}, ::Symbol) = part
+function validate(::Type{Stranded}, group::Group, tag::Symbol)
+    foreach(part -> validate(Stranded, part, tag), group.parts)
+    return group
+end
+function validate(::Type{Stranded}, terminal::Terminal, tag::Symbol)
+    throw(ArgumentError(
+        "the stranded part :$tag contains the terminal :$(terminal.name); a Stranded " *
+        "contains the parts of one conductor or of one dielectric layer. Declare a " *
+        "stranded conductor as Terminal(:$(terminal.name), stranded), and cables side by " *
+        "side in a filler as an Enclosure"))
+end
+function validate(::Type{Stranded}, enclosure::Enclosure, tag::Symbol)
+    throw(ArgumentError(
+        "the stranded part :$tag contains the enclosure :$(enclosure.fill.tag); a Stranded " *
+        "is the parts of one conductor or of one dielectric layer"))
+end
+
+function validate(x::Union{Stranded, Enclosure}, name::Symbol)
+    foreach(part -> validate(part, name), x.parts)
+    return x
+end
+validate(x::Union{Stranded, Enclosure}, inner::AbstractShape) = validate(x.fill, inner)
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the part `part` at the placement `at`. The cross-section of each of its regions is
+placed, and the circle of each helix with it. The region keeps its tag, its material and the
+lay of each helix.
+"""
+function resolve(at::Placement{S}, part::Solid{T}) where {S, T}
+    R = promote_type(S, T)
+    shape = resolve(at, part.shape)::AbstractShape{R}
+    return Solid{R}(part.tag, shape, part.material,
+        (resolve(at, circle) => lay for (circle, lay) in part.helices))
+end
+# A checked part at another place is a checked part, and is stored as it is.
+function resolve(at::Placement{S}, group::Group{T}) where {S, T}
+    return Group{promote_type(S, T)}([resolve(at, part) for part in group.parts])
+end
+function resolve(at::Placement{S}, terminal::Terminal{T}) where {S, T}
+    return Terminal{promote_type(S, T)}(terminal.name, resolve(at, terminal.part))
+end
+function resolve(at::Placement, x::Union{Stranded, Enclosure})
+    fill = resolve(at, x.fill)
+    T = eltype(fill)
+    parts = AbstractCablePart{T}[convert(AbstractCablePart{T}, resolve(at, part))
+                                 for part in x.parts]
+    return x isa Stranded ? Stranded{T}(fill, parts) : Enclosure{T}(fill, parts)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the layer of thickness `t` \\[m\\] around the part `inner`: the [`offset`](@ref) of
+its outline.
+"""
+function offset(inner::AbstractCablePart{T}, t::Real) where {T}
+    return offset(boundary(inner), t)::AbstractShape{promote_type(T, Float64, typeof(t))}
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the copies of `part` at the places of `pattern`, in their order, each the part that
+[`resolve`](@ref) gives at its place. The regions of a bare strand are copied as one member.
+A rectangular region on a circle is bent, as its cross-section is.
+"""
+function Base.repeat(part::Solid, pattern::AbstractLayoutPattern)
+    T = promote_type(eltype(part), eltype(pattern))
+    member = convert(AbstractCablePart{T}, part)::Solid{T}
+    course = map(Base.Fix1(convert, T), pattern)
+    return [Solid{T}(member.tag, shape, member.material,
+                (resolve(at, circle) => lay for (circle, lay) in member.helices))
+            for (shape, at) in zip(repeat(member.shape, course),
+        placements(course, member.shape))]
+end
+
+function Base.repeat(parts::Vector{<:Solid}, pattern::AbstractLayoutPattern)
+    T = mapreduce(eltype, promote_type, parts; init = eltype(pattern))
+    members = Solid{T}[convert(AbstractCablePart{T}, part) for part in parts]
+    circle = Circular{T}(maximum(part -> far(part.shape)::T, members), Placement{T}(0, 0, 0))
+    course = placements(validate(map(Base.Fix1(convert, T), pattern), circle), circle)
+    return [[resolve(at, part) for part in members] for at in course]
+end
+
+function Base.repeat(part::Union{Group, Stranded, Enclosure, Terminal}, pattern::AbstractLayoutPattern)
+    T = promote_type(eltype(part), eltype(pattern))
+    member = convert(AbstractCablePart{T}, part)
+    outline = boundary(member)
+    # A member moves as a rigid body and lies on the pattern as the circle around its outline
+    # does.
+    # A sector about the center of the part is turned about that center. A pattern bends
+    # the cross-section of a rectangular region alone, never the outline of a member.
+    seat = outline isa Union{Circular, SectorShaped} ? outline :
+           Circular{T}(far(outline)::T, Placement{T}(0, 0, 0))
+    # Inference knows the seat only as an `AbstractShape{T}`. See `Stranded` for the call
+    # through a `Ref{Any}`.
+    course = Ref{Any}(placements)[](
+        Ref{Any}(validate)[](map(Base.Fix1(convert, T), pattern), seat), seat)
+    return AbstractCablePart{T}[resolve(at, member)
+                                for at in course::Vector{Placement{T}}]
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return `x` on a helix of the lay `lay`, which winds on the circle of the radius `r` \\[m\\]
+about the point `axis` \\[m\\] of the frame of `x`: a region, a member or the regions of a bare
+strand. The radius is that of the course on which `x` lies, such as `pattern.r` of the
+[`CircularPattern`](@ref) that places it. For laid tapes declared as one layer, it is the
+mean radius of the layer. `dir` is `1` for a right-hand helix and `-1` for a left-hand one.
+Each region follows this helix after its own. The circle and the lay give the overlength, by
+[`overlength`](@ref), and ``1/p`` turns per unit length for the pitch ``p`` by [`pitch`](@ref),
+negative for a left-hand helix. At the radius zero the path is straight, and `x` is returned as
+it is given.
+
+The current of a region has an axial field inside the circle of each helix that it follows.
+
+# Errors
+
+- Throws `DomainError` when `dir` is neither `1` nor `-1`, or `r` is negative or not finite.
+"""
+function helical(x::Union{AbstractCablePart, AbstractVector},
+        lay::Union{LayRatio, Pitch, LayAngle}, r::Real; dir::Integer = 1, axis::Number = 0)
+    abs(dir) == 1 || throw(DomainError(dir, "dir must be 1 or -1"))
+    iszero(r) && return x
+    return helical(x, Circular(r, Placement(complex(axis))) => (dir > 0 ? lay : -lay))
+end
+function helical(part::Solid, helix::Pair)
+    return Solid(part.tag, part.shape, part.material, [part.helices; helix])
+end
+function helical(terminal::Terminal, helix::Pair)
+    part = helical(terminal.part, helix)
+    return Terminal{eltype(part)}(terminal.name, part)
+end
+helical(parts::AbstractVector, helix::Pair) = [helical(part, helix) for part in parts]
+function helical(group::Group, helix::Pair)
+    parts = helical(group.parts, helix)
+    return Group{mapreduce(eltype, promote_type, parts)}(parts)
+end
+function helical(x::Union{Stranded, Enclosure}, helix::Pair)
+    fill = helical(x.fill, helix)
+    T = eltype(fill)
+    parts = AbstractCablePart{T}[convert(AbstractCablePart{T}, part)
+                                 for part in helical(x.parts, helix)]
+    return x isa Stranded ? Stranded{T}(fill, parts) : Enclosure{T}(fill, parts)
+end
+
+# The outline of a part is that of its outermost region: the last part of a group, and the
+# filler of a stranded part or an enclosure.
+boundary(part::Solid{T}) where {T} = boundary(part.shape)::AbstractShape{T}
+boundary(group::Group{T}) where {T} = boundary(last(group.parts))::AbstractShape{T}
+boundary(terminal::Terminal{T}) where {T} = boundary(terminal.part)::AbstractShape{T}
+function boundary(x::Union{Stranded{T}, Enclosure{T}}) where {T}
+    return boundary(x.fill.shape)::AbstractShape{T}
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the centroid ``x+\\mathrm{i}y`` of the cross-section of the region `part` \\[m\\].
+"""
+centroid(part::Solid) = centroid(part.shape)
+
+# A region is empty when its cross-section has no width. A terminal is empty when its part
+# is, a group when each of its parts is, and a stranded part or an enclosure when its filler is.
+Base.isempty(part::Solid) = isempty(part.shape)
+Base.isempty(group::Group) = all(isempty, group.parts)
 Base.isempty(terminal::Terminal) = isempty(terminal.part)
-Base.isempty(group::Group) = isempty(group.fill)
-Base.isempty(::Union{Enclosure, Assembly, Repeat, Lay}) = false
+Base.isempty(x::Union{Stranded, Enclosure}) = isempty(x.fill)
 
-# `foreach` calls `f` on each region of a part, from the inside out. A repeat gives the
-# region of its part once for each copy. The contents of a group and the components of an
-# enclosure, in their order, come before their fill.
-Base.foreach(f, region::Region) = f(region)
-Base.foreach(f, placed::CablePart) = f(placed)
-Base.foreach(f, stack::Stack) = foreach(item -> foreach(f, item), stack.items)
-Base.foreach(f, assembly::Assembly) = foreach(part -> foreach(f, part), assembly.parts)
+"""
+$(TYPEDSIGNATURES)
+
+Return the regions of `subject`, a part of a cable, a [`CableDesign`](@ref), a
+[`CableSystem`](@ref) or a [`CableData`](@ref), as a vector of [`Solid`](@ref)s. They are
+listed from the inside out. The parts in a filler come before the filler, in their order.
+The regions of a system are those of its cables, cable by cable, each at the placement of its
+cable. The regions of the data of a cable are those of its members, then its own.
+"""
+function regions(subject)
+    listed = Solid{eltype(subject)}[]
+    foreach(region -> push!(listed, region), subject)
+    return listed
+end
+
+# `foreach` calls `f` on each region of a part, in the order of `regions`.
+Base.foreach(f, part::Solid) = f(part)
+Base.foreach(f, group::Group) = foreach(part -> foreach(f, part), group.parts)
 Base.foreach(f, terminal::Terminal) = foreach(f, terminal.part)
-Base.foreach(f, lay::Lay) = foreach(f, lay.part)
-function Base.foreach(f, repeat::Repeat{
-        T, <:AbstractVector{Placement{T}}}) where {T <: Real}
-    return foreach(at -> foreach(f, repeat.part), repeat.pattern)
-end
-function Base.foreach(f, group::Group{T, <:CablePart{T}}) where {T <: Real}
-    foreach(f, group.contents)
-    return foreach(f, group.fill)
-end
-function Base.foreach(f, enclosure::Enclosure{T, <:CablePart{T}}) where {T <: Real}
-    foreach(f, enclosure.components)
-    return foreach(f, enclosure.fill)
-end
-function Base.foreach(f,
-        enclosure::Enclosure{T, <:CablePart{T},
-            <:Tuple{Vararg{Pair{Placement{T}, <:AbstractCablePart{T}}}}}) where {T <: Real}
-    foreach(component -> foreach(f, component.second), enclosure.components)
-    return foreach(f, enclosure.fill)
-end
-
-function Base.map(f::F, region::Region) where {F}
-    return Region(region.tag, map(f, region.primitive), map(f, region.material))
-end
-function Base.map(f::F, placed::CablePart) where {F}
-    return CablePart(map(f, placed.source), map(f, placed.shape))
-end
-function Base.map(f::F, stack::Stack) where {F}
-    items = [map(f, item) for item in stack.items]
-    T = mapreduce(eltype, promote_type, items)
-    return Stack{T}(AbstractCablePart{T}[item for item in items])
-end
-function Base.map(f::F, terminal::Terminal) where {F}
-    Terminal(terminal.name, map(f, terminal.part))
-end
-function Base.map(f::F, repeat::Repeat) where {F}
-    return Repeat(map(f, repeat.pattern), map(f, repeat.part))
-end
-function Base.map(f::F, repeat::Repeat{
-        T, <:AbstractVector{Placement{T}}}) where {T <: Real, F}
-    return Repeat([map(f, at) for at in repeat.pattern], map(f, repeat.part))
-end
-function Base.map(f::F, assembly::Assembly) where {F}
-    parts = [map(f, part) for part in assembly.parts]
-    T = mapreduce(eltype, promote_type, parts)
-    return Assembly{T}(AbstractCablePart{T}[part for part in parts])
-end
-Base.map(f::F, lay::Lay) where {F} = Lay(map(f, lay.helix), map(f, lay.part))
-Base.map(f::F, group::Group) where {F} = Group(map(f, group.fill), map(f, group.contents))
-function Base.map(f::F, enclosure::Enclosure) where {F}
-    return Enclosure(map(f, enclosure.fill), map(f, enclosure.components))
-end
-# `map` of an enclosure of placed parts maps `f` over the placement and the part of each.
-function Base.map(f::F,
-        enclosure::Enclosure{T, <:Union{Region{T}, CablePart{T}},
-            <:Tuple{Vararg{Pair{Placement{T}, <:AbstractCablePart{T}}}}}) where {
-        T <: Real, F}
-    return Enclosure(map(f, enclosure.fill),
-        map(component -> map(f, component.first) => map(f, component.second),
-            enclosure.components))
+function Base.foreach(f, x::Union{Stranded, Enclosure})
+    foreach(part -> foreach(f, part), x.parts)
+    return f(x.fill)
 end

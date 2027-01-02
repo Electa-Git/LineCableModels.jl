@@ -10,7 +10,7 @@ This example covers:
 
 1. Obtaining the resistivity of a solid core from its specified DC resistance.
 2. Computing the line parameters of the nine conductors of the system.
-3. Eliminating the sheaths and armors of a system with both grounded at both ends.
+3. Computing the π circuit of 50 km of the line with sheaths and armors grounded at both ends.
 4. Evaluating the effect of a prescribed longitudinal wavenumber on the series impedance.
 =#
 
@@ -37,14 +37,17 @@ of the armor has a relative permeability of 10.
 =#
 
 # Conductor, semicon, insulation and armor materials:
-copper = Material(:conductor, core_rho, 1.0, 1.0, 20.0, 0.00393) # [Ω·m], [°C], [1/°C]
-semicon_inner = Material(:semicon, 1_000.0, 1_000.0) # [Ω·m]
-semicon_outer = Material(:semicon, 500.0, 1_000.0) # [Ω·m]
-xlpe = Material(:insulator, 1.0e14, 2.4) # [Ω·m]
-lead = Material(:conductor, 2.14e-7, 1.0, 0.999983, 20.0, 0.004) # [Ω·m], [°C], [1/°C]
-pe = Material(:insulator, 1.97e14, 2.5) # [Ω·m]
-pp = Material(:insulator, 1.0e15, 2.8) # [Ω·m]
-steel = Material(:conductor, 1.38e-7, 1.0, 10.0, 20.0, 0.0045) # [Ω·m], [°C], [1/°C]
+copper = Material(:conductor;
+    electric = (; rho = core_rho, alpha = 0.00393)) # [Ω·m], [1/°C]
+semicon_inner = Material(:semicon; electric = (; rho = 1_000.0, eps_r = 1_000.0)) # [Ω·m]
+semicon_outer = Material(:semicon; electric = (; rho = 500.0, eps_r = 1_000.0)) # [Ω·m]
+xlpe = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.4)) # [Ω·m]
+lead = Material(:conductor;
+    electric = (; rho = 2.14e-7, mu_r = 0.999983, alpha = 0.004)) # [Ω·m], [1/°C]
+pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5)) # [Ω·m]
+pp = Material(:insulator; electric = (; rho = 1.0e15, eps_r = 2.8)) # [Ω·m]
+steel = Material(:conductor;
+    electric = (; rho = 1.38e-7, mu_r = 10.0, alpha = 0.0045)) # [Ω·m], [1/°C]
 
 #=
 ## Cable design
@@ -57,43 +60,38 @@ design = @design "cable_525kv_subsea_armoured" begin
     @terminal :core begin
         core(copper; r = 0.06 / 2, tag = :core_conductor) # core_diameter / 2 [m]
     end
-    screen(semicon_inner; t = 2.0e-3, tag = :core_semicon_inner) # inner_semicon_thickness [m]
-    insulation(xlpe; t = 26.0e-3, tag = :core_insulation) # insulation_thickness [m]
-    screen(semicon_outer; t = 1.8e-3, tag = :core_semicon_outer) # outer_semicon_thickness [m]
-    screen(semicon_outer; t = 0.6e-3, tag = :core_water_blocking) # water_blocking_thickness [m]
+    screen(below, semicon_inner; t = 2.0e-3, tag = :core_semicon_inner) # inner_semicon_thickness [m]
+    insulation(below, xlpe; t = 26.0e-3, tag = :core_insulation) # insulation_thickness [m]
+    screen(below, semicon_outer; t = 1.8e-3, tag = :core_semicon_outer) # outer_semicon_thickness [m]
+    screen(below, semicon_outer; t = 0.6e-3, tag = :core_water_blocking) # water_blocking_thickness [m]
     @terminal :sheath begin
-        sheath(lead; t = 3.2e-3, tag = :sheath_lead) # lead_sheath_thickness [m]
+        sheath(below, lead; t = 3.2e-3, tag = :sheath_lead) # lead_sheath_thickness [m]
     end
-    jacket(pe; t = 3.3e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
-    bedding(pp; t = 1.0e-3, tag = :sheath_bedding) # bedding_thickness [m]
+    jacket(below, pe; t = 3.3e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
+    bedding(below, pp; t = 1.0e-3, tag = :sheath_bedding) # bedding_thickness [m]
     @terminal :armor begin
-        wires(steel; shape = Circular(6.0e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
+        wires(below, steel; shape = Circular(6.0e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
             lay = LayRatio(10.019920548139554), tag = :armor_wires) # armor_lay_ratio
     end
-    jacket(pp; t = 6.6e-3, tag = :armor_jacket) # jacket_thickness [m]
+    jacket(below, pp; t = 6.6e-3, tag = :armor_jacket) # jacket_thickness [m]
 end
-r_ex(design.outer) # [m]
+r_ex(boundary(design)) # [m]
 
 #=
 ## Equivalent coaxial representation
 
-The function `make_blueprint` returns one tubular conductor per terminal. The tube
-of the solid core retains the resistivity of the core, whereas the tube of the armor takes
+The data of the cable, [`CableData`](@ref), contain one tubular conductor per terminal. The
+tube of the solid core retains the resistivity of the core, whereas the tube of the armor takes
 the resistance of the wires along their helices.
 =#
 
-# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
-blueprint = make_blueprint(design)
-conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
-                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
-                  mu_r = blueprint.material[i].mu_r)
-              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
-
-# Dielectric layers of the blueprint, from the inside out:
-layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
-              eps_r = blueprint.dielectric_material[l].eps_r,
-              mu_r = blueprint.dielectric_material[l].mu_r)
-          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
+# Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
+equivalent = CableData(design)
+tubes = [(region = region.tag, r_in = r_in(tube.shape), r_ex = r_ex(tube.shape),
+             rho = resistivity(tube.material.electric),
+             eps_r = permittivity(tube.material.electric),
+             mu_r = permeability(tube.material.electric))
+         for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 
 #=
 ## Three-phase system in flat formation
@@ -103,14 +101,14 @@ The core, sheath and armor of cable `i` are connected to conductors `3i − 2`, 
 =#
 
 # Homogeneous earth model and frequency range:
-earth = homogeneous(rho = 1_000.0, eps_r = 10.0) # [Ω·m]
+earth = homogeneous(electric = (; rho = 1_000.0, eps_r = 10.0)) # [Ω·m]
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 
-# Cable positions and cable system for a line 20 km long:
+# Cable positions and cable system:
 placements = [Placement(x, -1.0) for x in (-1.0, 0.0, 1.0)] # [m]
 system = build(CableSystem, fill(design, 3), placements;
     connections = [[:core => 3i - 2, :sheath => 3i - 1, :armor => 3i] for i in 1:3],
-    id = "cable_525kv_subsea_armoured_ac_flat", line_length = 20_000.0) # [m]
+    id = "cable_525kv_subsea_armoured_ac_flat")
 
 # Line parameters problem at 70 °C:
 problem = LineParametersProblem(system, earth; temperature = 70.0, frequencies) # [°C]
@@ -122,9 +120,9 @@ result.terminals
 #=
 ## Line parameters at power frequency
 
-Since no two terminals share an index and no terminal has the index zero, the bundle and
-Kron reductions leave the nine conductors unchanged. The matrices at the frequency closest
-to 50 Hz are presented below, with `Z` in Ω/km and `Y` in µS/km, rounded.
+No two terminals share an index, and each of the nine conductors has a row in the matrices. The
+matrices at the frequency closest to 50 Hz are presented below, with `Z` in Ω/km and `Y` in
+µS/km, rounded.
 =#
 
 # Frequency closest to 50 Hz:
@@ -146,25 +144,20 @@ round.(imag(result.Y[:, :, k]) .* 1e9; digits = 1) # [µS/km]
 #=
 ## Sheaths and armors grounded at both ends
 
-The sheath and the armor of each cable are connected to the index 0, and the Kron reduction
-eliminates them from the matrices. The resulting system retains the three cores.
+The line parameters contain the sheaths and the armors as conductors. The length of the line and
+their grounding are given to its π circuit. In the circuit of 50 km below, their voltage is
+zero at the two ends, and the three cores are its rows.
 =#
 
-# Cable system with grounded sheaths and armors:
-grounded = build(CableSystem, fill(design, 3), placements;
-    connections = [[:core => i, :sheath => 0, :armor => 0] for i in 1:3],
-    id = "cable_525kv_grounded_screens", line_length = 20_000.0) # [m]
-grounded_problem = LineParametersProblem(grounded, earth; temperature = 70.0, frequencies)
-
-# Compute the line parameters and inspect the row labels:
-grounded_result = compute(grounded_problem, CoaxialFormulation())
-grounded_result.terminals
+# π circuit of 50 km with sheaths and armors grounded at both ends, and its row labels:
+circuit = ExactPi(bothends(result, 50e3, :sheath, :armor)) # [m]
+circuit.terminals
 
 # Series impedance of the three cores:
-grounded_result.Z[:, :, k] # [Ω/m]
+impedance(circuit).first[:, :, k] # [Ω]
 
-# Shunt admittance of the three cores:
-grounded_result.Y[:, :, k] # [S/m]
+# Shunt admittance of the three cores at the first end:
+admittance(circuit).first[:, :, k] # [S]
 
 #=
 ## Prescribed longitudinal wavenumber
@@ -178,7 +171,7 @@ computed again with it.
 =#
 
 # The air as the prescribed medium, and the resulting series impedance of the cores:
-Γ = EarthLayer(Inf, 1.0, 1.0) # ρ [Ω·m], εr, μr
+Γ = EarthLayer(electric = (; rho = Inf)) # [Ω·m]
 gamma_result = compute(problem,
     CoaxialFormulation(earth_impedance = :martins2026 => (; Γ),
         earth_admittance = :martins2026 => (; Γ)))
@@ -206,6 +199,6 @@ This example has demonstrated how to:
 
 1. Obtain the resistivity of a solid core from its specified DC resistance.
 2. Compute the line parameters of a three-phase system of armored cables.
-3. Eliminate grounded sheaths and armors with the Kron reduction.
+3. Ground the sheaths and the armors at both ends of the line in its π circuit.
 4. Evaluate the effect of a prescribed longitudinal wavenumber on the series impedance.
 =#

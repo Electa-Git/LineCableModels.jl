@@ -3,15 +3,18 @@
 # 90 % of it. The core, the lead screen and the aluminum tape under the jacket are
 # terminals of each cable. The problem has 101 frequencies from 0.1 Hz to 10 MHz.
 let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-    lead = Material(:conductor, 21.4e-8, 1.0, 0.999983, 20.0, 0.00400)
-    xlpe = Material(:insulator, 1.97e14, 2.5)
-    pe = Material(:insulator, 1.97e14, 2.3)
-    semicon1 = Material(:semicon, 1000.0, 1000.0)
-    semicon2 = Material(:semicon, 500.0, 1000.0)
-    polyacrylate = Material(:semicon, 5.3e3, 32.3)
-    matrix = Material(:insulator, Inf)
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429))
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    lead = Material(:conductor;
+        electric = (; rho = 21.4e-8, mu_r = 0.999983, alpha = 0.00400))
+    xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+    pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    semicon1 = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    semicon2 = Material(:semicon; electric = (; rho = 500.0, eps_r = 1000.0))
+    polyacrylate = Material(:semicon; electric = (; rho = 5.3e3, eps_r = 32.3))
+    matrix = Material(:insulator; electric = (; rho = Inf))
 
     r = 0.0032718537481013924 # radius of a core wire [m]
     design = @design "640kV_2000mm2" begin
@@ -20,25 +23,25 @@ let
                 lay = LayRatio(13.0), boundary = Circular(26.9e-3), fill = matrix, tag = :core,
                 packing = PowerDiagram())
         end
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
-        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner)
-        insulation(xlpe; t = 32.0e-3, tag = :core_insulation)
-        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer)
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
+        screen(below, polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
+        screen(below, semicon1; t = 0.768e-3, tag = :core_semicon_inner)
+        insulation(below, xlpe; t = 32.0e-3, tag = :core_insulation)
+        screen(below, semicon2; t = 0.472e-3, tag = :core_semicon_outer)
+        screen(below, polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
         @terminal :sheath begin
-            sheath(lead; t = 3.3e-3, tag = :sheath_lead_screen)
+            sheath(below, lead; t = 3.3e-3, tag = :sheath_lead_screen)
         end
-        jacket(pe; t = 3.0e-3, tag = :sheath_inner)
+        jacket(below, pe; t = 3.0e-3, tag = :sheath_inner)
         @terminal :jacket begin
-            sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)
+            sheath(below, aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)
         end
-        jacket(pe; t = 6.05e-3, tag = :jacket_insulation)
+        jacket(below, pe; t = 6.05e-3, tag = :jacket_insulation)
     end
 
     system = build(
         CableSystem, fill(design, 2), [Placement(-0.5, -1.0), Placement(0.5, -1.0)];
         connections = [[:core => 3k - 2, :sheath => 3k - 1, :jacket => 3k] for k in 1:2],
-        id = "cable_640kv_2000mm2_bipole", line_length = 1000.0)
-    LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        id = "cable_640kv_2000mm2_bipole")
+    LineParametersProblem(system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
         temperature = 20.0, frequencies = 10.0 .^ range(-1, 7; length = 101))
 end

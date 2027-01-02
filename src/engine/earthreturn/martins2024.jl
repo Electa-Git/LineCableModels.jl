@@ -25,7 +25,7 @@ where
 - ``h_a > 0`` is the height of the conductor in the air \\[m\\],
 - ``h_g > 0`` is the depth of the buried conductor \\[m\\],
 - ``x_{ij} = |x_i - x_j|`` is the horizontal separation of the conductors \\[m\\], and
-- ``\\Gamma_x`` is the longitudinal wavenumber, `buffers.Γx[]` \\[1/m\\].
+- ``\\Gamma_x`` is the longitudinal wavenumber, `sample.Γ` \\[1/m\\].
 
 The formula includes the conduction and displacement currents and the material permeability
 of both media. Only the entries of a mixed pair are given, and those of the pairs in the air
@@ -53,15 +53,15 @@ Each term has these coefficients:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
-``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, in either order of a
-mixed pair.
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, cables, sample, s)` an entry of
+``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, in either
+order of a mixed pair.
 """
 Formula(::Val{:martins2024})
 
 defaults(::Type{Formula{:martins2024}}) = (integral = integrate => :quad, Γ = ())
-source_wavenumber(formula::Formula{:martins2024}) = formula.options.Γ
+Γx(formula::Formula{:martins2024}) = formula.options.Γ
 domain(::Formula{:martins2024}) = (;)
 
 validate(formula::Formula{:martins2024}, ::typeof(impedance!)) = formula
@@ -71,16 +71,18 @@ function validate(formula::Formula{:martins2024}, t::Int, s::Int)
     return formula
 end
 
-function initialize_buffers(f::Formula{:martins2024}, input::CoaxialInput{T},
+function initialize_buffers(
+        f::Formula{:martins2024}, cables::Vector{<:NamedTuple{<:Any, <:Tuple{T, Vararg}}},
         buffers) where {T}
     return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
-function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, input, media, s)
-    (; ẑ, κ) = buffers.earth
-    h_a = max(input.y[i], input.y[j])
-    h_g = -min(input.y[i], input.y[j])
-    y = abs(input.x[i] - input.x[j])
+function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, cables, sample, s)
+    ẑ = map(medium -> medium.ẑ, sample.media)
+    (; κ) = sample
+    h_a = max(cables[i].y, cables[j].y)
+    h_g = -min(cables[i].y, cables[j].y)
+    y = abs(cables[i].x - cables[j].x)
     section = f.options.integral
     # `1 / (ẑ₂ a₁ + ẑ₁ a₂)` over the height in the air and the depth in the earth
     J = first(integrate(
@@ -90,11 +92,13 @@ function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, input, media, s)
     return ẑ[1] * ẑ[2] / π * J
 end
 
-function (f::Formula{:martins2024})(::Val{:P}, i, j, buffers, input, media, s)
-    (; ŷ, ẑ, κ) = buffers.earth
-    h_a = max(input.y[i], input.y[j])
-    h_g = -min(input.y[i], input.y[j])
-    y = abs(input.x[i] - input.x[j])
+function (f::Formula{:martins2024})(::Val{:P}, i, j, buffers, cables, sample, s)
+    ŷ = map(medium -> medium.ŷ, sample.media)
+    ẑ = map(medium -> medium.ẑ, sample.media)
+    (; κ) = sample
+    h_a = max(cables[i].y, cables[j].y)
+    h_g = -min(cables[i].y, cables[j].y)
+    y = abs(cables[i].x - cables[j].x)
     # The forms of the magnetic and of the electric denominator in the roots.
     Δẑ, Δŷ = (ẑ[2], ẑ[1]), (ŷ[2], ŷ[1])
     section = f.options.integral

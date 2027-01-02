@@ -1,64 +1,68 @@
 # A design and each of its parts print as a tree: one line for a node, and its parts
-# below it. A blueprint prints as its regions below its name.
+# below it. The data of a cable print as their regions below their name.
 
 children(design::CableDesign) = design.tree.parts
-children(blueprint::CableBlueprint) = blueprint.regions
-children(stack::Stack) = stack.items
-children(assembly::Assembly) = assembly.parts
-children(node::Union{Terminal, Repeat, Lay, Packing}) = (node.part,)
-children(node::Group) = (node.contents,)
-function children(node::Enclosure{T, <:Union{Region{T}, CablePart{T}},
-        <:Tuple{Vararg{Pair{Placement{T}, <:AbstractCablePart{T}}}}}) where {T <: Real}
-    return node.components
+children(data::CableData) = [data.members; data.regions]
+children(group::Group) = group.parts
+children(node::Terminal) = (node.part,)
+children(::Solid) = ()
+
+# The parts in a filler print in their order. Consecutive regions whose lines are equal but
+# for the place of their cross-section, the wires of a course, print as one line: their
+# count before the line of the first.
+function children(node::Union{Stranded, Enclosure})
+    rows, lines = Any[], String[]
+    for part in node.parts
+        line = part isa Solid ?
+               sprint(printnode, part; context = (:compact => true, :place => false)) : ""
+        if !isempty(line) && !isempty(lines) && line == last(lines)
+            row = last(rows)
+            rows[end] = row isa Pair ? (row.first + 1 => row.second) : (2 => row)
+        else
+            push!(rows, part)
+            push!(lines, line)
+        end
+    end
+    return rows
 end
-children(node::Enclosure) = (node.components,)
-children(::Union{Region, CablePart}) = ()
+children(::Pair{Int, <:Solid}) = ()
+function printnode(io::IO, row::Pair{Int, <:Solid})
+    print(io, row.first, " × ")
+    return printnode(io, row.second)
+end
 
 printnode(io::IO, design::CableDesign) = print(io, "CableDesign \"", design.id, "\"")
-function printnode(io::IO, blueprint::CableBlueprint)
-    return print(io, "CableBlueprint \"", blueprint.id, "\"")
+function printnode(io::IO, data::CableData)
+    return print(io, "CableData \"", data.id, "\"")
 end
-printnode(io::IO, ::Stack) = print(io, "Stack")
+printnode(io::IO, ::Group) = print(io, "Group")
 printnode(io::IO, terminal::Terminal) = print(io, "Terminal :", terminal.name)
-printnode(io::IO, ::Assembly) = print(io, "Assembly")
-function printnode(io::IO, member::Pair{<:Placement, <:AbstractCablePart})
-    printnode(io, first(member))
-end
-printnode(io::IO, ::Packing{Circular}) = print(io, "Packing")
-printnode(io::IO, ::Packing{L}) where {L} = print(io, "Packing  ", nameof(L))
-printnode(io::IO, node::Group) = printnode(io, node.fill, "Group")
+printnode(io::IO, node::Stranded) = printnode(io, node.fill, "Stranded")
 printnode(io::IO, node::Enclosure) = printnode(io, node.fill, "Enclosure")
-function printnode(io::IO, node::Repeat)
-    print(io, "Repeat  ")
-    return printnode(io, node.pattern)
-end
-function printnode(io::IO, node::Lay)
-    print(io, "Lay  ")
-    return printnode(io, node.helix)
-end
 
 # The line of a region gives its tag, its cross-section and its material after the word of
-# its node.
-function printnode(io::IO, region::Region, node::String = "Region")
-    print(io, node, "  :", region.tag, "  ")
-    printnode(io, region.primitive)
-    print(io, "  ")
-    return printnode(io, region.material)
-end
-function printnode(io::IO, part::CablePart, node::String = "Region")
-    print(io, node, "  :", part.source.tag, "  ")
+# its node, then its overlength and the turns per unit length of each helix that it follows.
+function printnode(io::IO, part::Solid, node::String = "Solid")
+    print(io, node, "  :", part.tag, "  ")
     printnode(io, part.shape)
     print(io, "  ")
-    return printnode(io, part.source.material)
+    printnode(io, part.material)
+    isempty(part.helices) && return nothing
+    print(io, ", ℓ = ", overlength(part), ", N = ")
+    return join(io, [inv(pitch(lay, circle.r)) for (circle, lay) in part.helices], " + ")
 end
 
 function printnode(io::IO, material::CONDUCTOR)
-    return print(io, "conductor, ρ = ", material.rho, ", μr = ", material.mu_r)
+    return print(io, "conductor, ρ = ", material.electric.ρ, ", μr = ",
+        material.electric.μᵣ)
 end
 function printnode(io::IO, material::Material{<:Real, :semicon})
-    return print(io, "semicon, ρ = ", material.rho, ", εr = ", material.eps_r)
+    return print(io, "semicon, ρ = ", material.electric.ρ, ", εr = ",
+        material.electric.εᵣ)
 end
-printnode(io::IO, material::Material) = print(io, "insulator, εr = ", material.eps_r)
+function printnode(io::IO, material::Material)
+    return print(io, "insulator, εr = ", material.electric.εᵣ)
+end
 
 # A primitive prints as its constructor without the type parameters, followed by its
 # placement when that lies off the origin.
@@ -67,18 +71,24 @@ function printnode(io::IO, shape::Union{
     print(io, nameof(typeof(shape)), "(")
     join(io, (getfield(shape, k) for k in 1:(nfields(shape) - 1)), ", ")
     print(io, ")")
+    get(io, :place, true)::Bool || return nothing
     iszero(shape.at.x) && iszero(shape.at.y) && iszero(shape.at.φ) && return nothing
     print(io, " ")
     return printnode(io, shape.at)
 end
 function printnode(io::IO, shape::Polygonal)
     print(io, "Polygonal of ", length(shape.vertices), " vertices")
+    get(io, :place, true)::Bool || return nothing
     iszero(shape.at.x) && iszero(shape.at.y) && iszero(shape.at.φ) && return nothing
     print(io, " ")
     return printnode(io, shape.at)
 end
 function printnode(io::IO, shape::ArcPolygon)
     print(io, "ArcPolygon of ", length(shape.outer), " curves")
+end
+function printnode(io::IO, shape::PackedShape)
+    print(io, "PackedShape of ", length(shape.outer), " curves from ")
+    return printnode(IOContext(io, :place => false), shape.primary)
 end
 function printnode(io::IO, shape::PerforatedShape)
     printnode(io, shape.outer)
@@ -91,42 +101,14 @@ function printnode(io::IO, at::Placement)
     return print(io, ", φ = ", at.φ)
 end
 
-# A declared pattern and a helix print each argument that differs from its default, an
-# angle under its symbol.
-function printnode(io::IO, pattern::CircularPattern)
-    print(io, "CircularPattern(", pattern.n, "; r = ")
-    printnode(io, pattern.r)
-    iszero(pattern.start_angle) || print(io, ", φ0 = ", pattern.start_angle)
-    pattern.span == 2π || print(io, ", span = ", pattern.span)
-    iszero(pattern.gap_frac) || print(io, ", gap_frac = ", pattern.gap_frac)
-    return print(io, ")")
-end
-function printnode(io::IO, pattern::LinearPattern)
-    print(io, "LinearPattern(", pattern.n, ", ", pattern.pitch)
-    iszero(pattern.φ) || print(io, ", ", pattern.φ)
-    return print(io, ")")
-end
-function printnode(io::IO, placements::AbstractVector{<:Placement})
-    print(io, length(placements), length(placements) == 1 ? " placement" : " placements")
-end
-function printnode(io::IO, helix::Helix)
-    printnode(io, helix.lay)
-    helix.dir == 1 || print(io, ", dir = -1")
-    iszero(helix.start_angle) || print(io, ", φ0 = ", helix.start_angle)
-    return nothing
-end
-printnode(io::IO, lay::LayRatio) = print(io, "LayRatio(", lay.q, ")")
-printnode(io::IO, lay::Pitch) = print(io, "Pitch(", lay.p, ")")
-printnode(io::IO, lay::LayAngle) = print(io, "LayAngle(", lay.β, ")")
-
 """
 $(TYPEDSIGNATURES)
 
-Show a cable design, a part of one or a blueprint as a tree: one line for each node, and its
+Show a cable design, a part of one or a data as a tree: one line for each node, and its
 parts below it. Lengths are in \\[m\\], angles in \\[rad\\] and resistivities in \\[Ω·m\\].
 """
 function Base.show(io::IO, ::MIME"text/plain",
-        part::Union{CableDesign, AbstractCablePart, CableBlueprint})
+        part::Union{CableDesign, AbstractCablePart, CableData})
     text = sprint(; context = IOContext(io, :compact => true)) do buffer
         return print_tree(buffer, part; maxdepth = typemax(Int))
     end

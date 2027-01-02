@@ -7,19 +7,17 @@ const MeasurementsExt = Base.get_extension(LineCableModels, :LineCableModelsMeas
 const ForwardDiffExt = Base.get_extension(LineCableModels, :LineCableModelsForwardDiffExt)
 const IntervalArithmeticExt = Base.get_extension(LineCableModels,
     :LineCableModelsIntervalArithmeticExt)
+const ArblibExt = Base.get_extension(LineCableModels, :LineCableModelsArblibExt)
 const MakieExt = Base.get_extension(LineCableModels, :LineCableModelsMakieExt)
 const REPOSITORY_URL = "https://github.com/Electa-Git/LineCableModels.jl"
 const SITE_URL = "https://electa-git.github.io/LineCableModels.jl"
-
-# The guards, whose docstrings are shown on the developer page of the guards.
-include(joinpath(@__DIR__, "..", "test", "architecture", "guards.jl"))
 
 project = TOML.parsefile(joinpath(@__DIR__, "..", "Project.toml"))
 
 # The examples, in the order of the contents, rendered from their scripts at every build.
 example_files = ["solid_1000mm2_single.jl", "cable_380kv_no_armour_ac_flat.jl",
     "cable_320kv_armoured_dc_bipole.jl", "cable_525kv_subsea_armoured_ac_flat.jl",
-    "cable_30kv_630mm2_trefoil.jl"]
+    "cable_30kv_630mm2_trefoil.jl", "study_30kv_630mm2_trefoil.jl"]
 rm(joinpath(@__DIR__, "src", "examples"); recursive = true, force = true)
 for file in example_files
     Literate.markdown(joinpath(@__DIR__, "..", "examples", file),
@@ -53,7 +51,7 @@ bibliography = CitationBibliography(joinpath(@__DIR__, "src", "bibliography.bib"
 makedocs(;
     modules = [
         LineCableModels, GmshExt, MeasurementsExt, ForwardDiffExt, IntervalArithmeticExt,
-        MakieExt],
+        ArblibExt, MakieExt],
     authors = join(project["authors"], ", "),
     sitename = "LineCableModels.jl",
     format = Documenter.HTML(;
@@ -88,21 +86,27 @@ makedocs(;
             "Cable data model" => "data-model.md",
             "Cable gallery" => "gallery.md",
             "Line parameters" => "computing.md",
+            "Parametric studies" => "parametric.md",
             "Finite element solver" => "fem.md",
-            "Uncertainty quantification" => "uncertainty.md"
+            "Uncertainty quantification" => "uncertainty.md",
+            "Harmonic studies" => "harmonics.md",
+            "Power-system dynamics" => "dynamics.md",
+            "Impedance-based stability" => "stability.md",
+            "Electromagnetic transients" => "transients.md"
         ],
-        "Theory" => Any[
+        "Theoretical foundations" => Any[
             "Contents" => "theory/contents.md",
             "Matrix formulation" => "theory/matrix.md",
             "Conductors" => "theory/conductors.md",
             "Dielectrics" => "theory/dielectrics.md",
-            "Earth return" => "theory/earth.md",
-            "Earth properties" => "theory/earth-properties.md"
+            "Earth-return impedance" => "theory/earth.md",
+            "Earth properties" => "theory/earth-properties.md",
+            "Modal analysis" => "theory/modes.md",
+            "Line models" => "theory/line-models.md"
         ],
         "API reference" => "reference.md",
         "Developers" => Any[
             "Package design" => "developers/design.md",
-            "Guards" => "developers/guards.md",
             "Conventions" => "developers/conventions.md"
         ],
         "Bibliography" => "bibliography.md"

@@ -1,0 +1,11 @@
+extends: ai-tells.FigurativeCarries
+exceptions:
+  # A conductor carries current. The rule already takes a wire and a cable.
+  - '(?i)\b(?:strands?|wires?|cables?|currents?|conductors?|cores?|sheaths?|screens?|armou?rs?|strips?|tapes?|terminals?|earth)\b'
+tests:
+  - name: conductor of current
+    input: "The strand carries its part of the current."
+    want: ""
+  - name: metaphor
+    input: "The function carries the logic of the engine."
+    contains: Project.FigurativeCarries

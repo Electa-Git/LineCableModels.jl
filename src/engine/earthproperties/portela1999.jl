@@ -19,7 +19,7 @@ where
 
 - ``\\sigma_\\mathrm{low}`` is the conductivity of the layer \\[S/m\\],
 - ``\\varepsilon_0`` is [`ε₀`](@ref), and
-- ``\\beta`` and ``\\alpha`` are the options of the law.
+- ``\\beta`` and ``\\alpha`` are the options of the relation.
 
 A computation warns outside 100 Hz to 2 MHz [Portela1999, Pascoalato2022](@cite).
 
@@ -30,51 +30,26 @@ A computation warns outside 100 Hz to 2 MHz [Portela1999, Pascoalato2022](@cite)
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(electric, f)` returns the electrical properties described by the relation at `f`.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:portela1999})
 
-defaults(::Type{Formula{:portela1999}}) = (beta = 0.1, exponent = 0.72)
+function defaults(::Type{Formula{:portela1999}})
+    (beta = 0.1, exponent = (default = 0.72, range = Interval{:closed, :open}(0.0, 1.0)))
+end
 domain(::Formula{:portela1999}) = (frequencies = 100.0 .. 2.0e6,)
 
-validate(formula::Formula{:portela1999}, ::Type{EarthLayer}) = formula
-
-function (formula::Formula{:portela1999})(layer::EarthLayer{T}, f::T) where {T <: Real}
+function (formula::Formula{:portela1999})(electric::Electric{T}, f::T) where {T <: Real}
     β = convert(T, formula.options.beta)
     α = convert(T, formula.options.exponent)
-    σ_low = inv(layer.rho)
+    σ_low = inv(electric.ρ)
     ω = convert(T, 2) * convert(T, π) * f
     σ = σ_low + β * convert(T, 1e-6) * ω^α
     ε_r = β * convert(T, 1e-6) * tan(convert(T, π) * α / convert(T, 2)) *
           ω^(α - one(T)) / convert(T, ε₀)
     ρ = inv(σ)
-    return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the law.
-
-# Arguments
-
-- `options`: options of `Formula{:portela1999}`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for an odd integer exponent.
-"""
-function validate(options::FormulationOptions{Formula{:portela1999}})
-    exponent = options.exponent
-    isinteger(exponent) && isodd(exponent) &&
-        throw(ArgumentError(
-            "Portela exponent must not be an odd integer (tangent pole)"))
-    return options
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

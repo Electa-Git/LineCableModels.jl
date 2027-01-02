@@ -12,13 +12,13 @@ function drawn_pieces(draw!, model, options, shape)
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
     gmsh.model.add("pieces")
     geometry = extension.Geometry(model, options)
-    extension.cut!(geometry, shape)
+    extension.cut!(geometry, Contour(shape), Inf)
     extension.cut!(geometry)
     tags = draw!(geometry, shape)
     ends = [(geometry.positions[p], geometry.positions[q])
             for (p, q) in (geometry.ends[abs(tag)] for tag in tags)]
     pieces = (curves = [geometry.curves[abs(tag)] for tag in tags], ends = ends,
-        chords = [hypot((p .- q)...) for (p, q) in ends])
+        chords = [abs(p - q) for (p, q) in ends])
     gmsh.model.remove()
     return pieces
 end
@@ -27,16 +27,16 @@ end
 function contour_tags(geometry, shape)
     contour = Contour(shape)
     return reduce(vcat, [draw(geometry, path).curves
-                         for path in (contour.outer, contour.holes...)])
+                         for path in contour.paths])
 end
 
-# Draw the strips of `shape` at `depth`, and return the outer side, the inner side and the
-# spokes of each strip.
-function strip_tags(geometry, shape, depth)
+# Draw the graded layer of `shape` at `depth`, and return the outer side, the inner side and
+# the spokes of each patch.
+function patch_tags(geometry, shape, depth)
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
-    extension.strips!(geometry, shape, 1, depth)
-    return reduce(vcat, [vcat(strip.curves..., collect(strip.spokes))
-                         for strip in geometry.strips])
+    extension.patches!(geometry, shape, 1, depth)
+    return reduce(vcat, [vcat(patch.curves..., collect(patch.spokes))
+                         for patch in geometry.patches])
 end
 
 # Draw the faces of `shape`, and return every curve that they drew, in drawing order.
@@ -86,9 +86,9 @@ end
     # The copies of each point differ by at most 24eps(1/16).
     point = 24eps(1 / 16)
     angles = (0.3, 2.0, -1.1)
-    # A strip lies at 0.45 of the distance across, the depth of a strip section. The wires
+    # A patch lies at 0.45 of the distance across, the depth of a cornered section. The wires
     # of a course touch the inner circle of its annulus: it has no distance across.
-    stripped = filter(shape -> dimension(shape) > 0, gallery)
+    layered = filter(shape -> dimension(shape) > 0, gallery)
     perforated = filter(shape -> shape isa PerforatedShape, gallery)
     gmsh.initialize()
     try
@@ -100,16 +100,16 @@ end
             test_same_pieces(drawn_pieces(contour_tags, model, options, shape),
                 drawn_pieces(contour_tags, model, options, turned), at, point)
         end
-        @testset "$(nameof(typeof(shape))) strips, $α rad" for shape in stripped,
+        @testset "$(nameof(typeof(shape))) graded layer, $α rad" for shape in layered,
             α in angles
 
             at = Placement(0.0, 0.0, α)
             turned = LineCableModels.resolve(at, shape)
             depth = 0.45 * dimension(shape)
             test_same_pieces(
-                drawn_pieces((geometry, member) -> strip_tags(geometry, member, depth),
+                drawn_pieces((geometry, member) -> patch_tags(geometry, member, depth),
                     model, options, shape),
-                drawn_pieces((geometry, member) -> strip_tags(geometry, member, depth),
+                drawn_pieces((geometry, member) -> patch_tags(geometry, member, depth),
                     model, options, turned),
                 at, point)
         end

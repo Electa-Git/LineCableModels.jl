@@ -9,11 +9,11 @@ formation, with a horizontal spacing of 1 m, in a homogeneous earth of 1000 Ω·
 This example covers:
 
 1. Representing a compacted stranded core with rectangular strands.
-2. Examining the equivalent tubular conductor of the stranded core and the solenoid
-   correction of the insulation permeability.
+2. Examining the equivalent tubular conductor of the stranded core and the axial field of
+   its helical current.
 3. Computing the line parameters of the six conductors of the system.
-4. Eliminating the sheaths of a system with sheaths grounded at both ends.
-5. Applying the ideal transposition to the phase conductors.
+4. Computing the series impedance of 10 km of the line with its sheaths grounded at both ends.
+5. Transposing the phases of the line at two joints.
 =#
 
 # Load the package:
@@ -24,18 +24,20 @@ using LineCableModels
 
 The semicon screens are defined as materials of the `:semicon` class, with resistivities of
 1000 Ω·m and 500 Ω·m for the inner and outer screens, respectively, and a relative
-permittivity of 1000. The XLPE and the outer jacket include the relative permeability given
-by the cable data.
+permittivity of 1000. The insulation and the jackets are nonmagnetic, with the default
+relative permeability of 1.
 =#
 
 # Conductor, semicon and insulation materials:
-core_metal = Material(:conductor, 2.3853e-8, 1.0, 1.01663, 20.0, 0.00393) # [Ω·m]
-semicon_inner = Material(:semicon, 1_000.0, 1_000.0) # [Ω·m]
-semicon_outer = Material(:semicon, 500.0, 1_000.0) # [Ω·m]
-xlpe = Material(:insulator, 1.0e14, 2.77781, 1.59891) # [Ω·m]
-lead = Material(:conductor, 2.14e-7, 1.0, 0.999983, 20.0, 0.004) # [Ω·m], [°C], [1/°C]
-pe = Material(:insulator, 1.97e14, 2.51862) # [Ω·m]
-pp = Material(:insulator, 1.0e15, 2.8, 1.1263) # [Ω·m]
+core_metal = Material(:conductor;
+    electric = (; rho = 2.3853e-8, mu_r = 1.01663, alpha = 0.00393)) # [Ω·m]
+semicon_inner = Material(:semicon; electric = (; rho = 1_000.0, eps_r = 1_000.0)) # [Ω·m]
+semicon_outer = Material(:semicon; electric = (; rho = 500.0, eps_r = 1_000.0)) # [Ω·m]
+xlpe = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.77781)) # [Ω·m]
+lead = Material(:conductor;
+    electric = (; rho = 2.14e-7, mu_r = 0.999983, alpha = 0.004)) # [Ω·m], [1/°C]
+pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.51862)) # [Ω·m]
+pp = Material(:insulator; electric = (; rho = 1.0e15, eps_r = 2.8)) # [Ω·m]
 
 #=
 ## Stranded core with rectangular strands
@@ -45,8 +47,10 @@ wire and six layers of 6, 12, 18, 24, 30 and 36 wires, all with a lay ratio of 1
 actual cable, the wires are compacted to fill a circle with the total area of the 127 wires.
 This compacted core is represented with rectangular strands: layer `k` occupies a ring
 between two radii, and each of its `6k` rectangular strands has the area of one wire. The
-[`CircularPattern`](@ref) bends each rectangle into an annular sector of the same area, so
-that the central wire and the sectors tile the full cross-section of the conductor.
+[`CircularPattern`](@ref) of a layer lies on the outer circle of the layer inside it. The
+function `repeat` bends each rectangle into an annular sector of the same area, so that the
+central wire and the sectors tile the full cross-section of the conductor. The function
+[`helical`](@ref) lays each strand on its helix.
 =#
 
 # Strand radius, strand area and outer radius of each layer:
@@ -55,92 +59,91 @@ strand_area = π * strand_radius^2 # [m²]
 rings = [strand_radius * sqrt(1 + 3k * (k + 1)) for k in 0:6] # [m]
 
 # Layers of rectangular strands, laid on helices around the central wire:
-courses = [Lay(Helix(LayRatio(15.0)), # core_lay_ratio
-               Repeat(CircularPattern(6k; r = Offset(0)),
-                   Region(Symbol(:core_strands_, k),
-                       Rectangular(strand_area / (rings[k + 1] - rings[k]),
-                           rings[k + 1] - rings[k]),
-                       core_metal)))
-           for k in 1:6]
+core_lay = LayRatio(15.0) # core_lay_ratio
+courses = map(1:6) do k
+    strip = Rectangular(strand_area / (rings[k + 1] - rings[k]), rings[k + 1] - rings[k])
+    strand = Solid(Symbol(:core_strands_, k), strip, core_metal)
+    pattern = CircularPattern(6k, Circular(rings[k]), strip)
+    helical.(repeat(strand, pattern), core_lay, pattern.r)
+end
 rings[end] # [m]
+
+# Central wire and strand layers, side by side in the circle of the conductor:
+conductor = Stranded(
+    :core_fill, Circular(rings[end]), Material(:insulator; electric = (; rho = Inf)),
+    [core(core_metal; r = strand_radius, tag = :core_center); courses...])
 
 #=
 ## Cable design
 
-The central wire is declared with the [`core`](@ref) builder, followed by the strand
-layers in the same [`@terminal`](@ref) block. The [`screen`](@ref) builder declares the
-semicon screens and the water-blocking layer, the [`sheath`](@ref) builder declares the lead
-sheath, and the [`jacket`](@ref) builder declares the inner polyethylene and the outer
-jacket.
+The central wire, declared with the [`core`](@ref) builder, and the strand layers are the
+parts of one [`Stranded`](@ref), which the [`@terminal`](@ref) block assigns to the core. The
+filler has no area, since the wire and the sectors tile the circle of the conductor. The
+[`screen`](@ref) builder declares the semicon screens and the water-blocking layer, the
+[`sheath`](@ref) builder declares the lead sheath, and the [`jacket`](@ref) builder declares
+the inner polyethylene and the outer jacket.
 =#
 
 # Build the cable design and inspect its outer radius:
 design = @design "cable_380kv_no_armour" begin
     @terminal :core begin
-        core(core_metal; r = strand_radius, tag = :core_center)
-        courses...
+        conductor
     end
-    screen(semicon_inner; t = 2.0e-3, tag = :core_semicon_inner) # inner_semicon_thickness [m]
-    insulation(xlpe; t = 20.0e-3, tag = :core_insulation) # insulation_thickness [m]
-    screen(semicon_outer; t = 1.5e-3, tag = :core_semicon_outer) # outer_semicon_thickness [m]
-    screen(semicon_outer; t = 0.3e-3, tag = :core_water_blocking) # water_blocking_thickness [m]
+    screen(below, semicon_inner; t = 2.0e-3, tag = :core_semicon_inner) # inner_semicon_thickness [m]
+    insulation(below, xlpe; t = 20.0e-3, tag = :core_insulation) # insulation_thickness [m]
+    screen(below, semicon_outer; t = 1.5e-3, tag = :core_semicon_outer) # outer_semicon_thickness [m]
+    screen(below, semicon_outer; t = 0.3e-3, tag = :core_water_blocking) # water_blocking_thickness [m]
     @terminal :sheath begin
-        sheath(lead; t = 3.3e-3, tag = :sheath_lead) # lead_sheath_thickness [m]
+        sheath(below, lead; t = 3.3e-3, tag = :sheath_lead) # lead_sheath_thickness [m]
     end
-    jacket(pe; t = 3.0e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
-    jacket(pp; t = 10.0e-3, tag = :sheath_outer_jacket) # jacket_thickness [m]
+    jacket(below, pe; t = 3.0e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
+    jacket(below, pp; t = 10.0e-3, tag = :sheath_outer_jacket) # jacket_thickness [m]
 end
-r_ex(design.outer) # [m]
+r_ex(boundary(design)) # [m]
 
 #=
 ## Lay parameters of the core
 
 Each strand layer follows its helix at the lay radius of its rectangular strands, the
-distance of their centroids from the axis. The helix gives the pitch and the overlength,
-defined as the length of a strand per unit length of cable. For a constant lay ratio, the
-overlength is the same for all layers.
+distance of their centroids from the axis. The lay gives the pitch and the overlength at
+that radius. The overlength is the length of a strand per unit length of cable. For a
+constant lay ratio, the overlength is the same for all layers.
 =#
 
-# Lay radius, pitch and overlength of each layer, from the helix of its declaration:
+# Lay radius, pitch and overlength of each layer, from the lay of its declaration:
 map(1:6) do k
     strand = first(filter(
-        placed -> placed.source.tag == Symbol(:core_strands_, k), design.regions))
+        region -> region.tag == Symbol(:core_strands_, k), regions(design)))
     radius = hypot(centroid(strand.shape)...)
-    helix = courses[k].helix
-    (radius = radius, pitch = pitch(helix, radius), overlength = overlength(helix, radius))
+    (radius = radius, pitch = pitch(core_lay, radius),
+        overlength = overlength(core_lay, radius))
 end # [m], [m], [dimensionless]
 
 #=
 ## Equivalent coaxial representation
 
-The function `make_blueprint` reduces each terminal to one equivalent tubular
+The constructor [`CableData`](@ref) reduces each terminal to one equivalent tubular
 conductor. The central wire and the six layers conduct in parallel. The central wire is
 straight, whereas the strands of each layer are longer than the cable by their overlength,
 which increases their resistance per unit length of cable. The equivalent tube of the core
 then has a resistivity higher than that of copper, and its relative permeability
 reproduces the geometric mean radius of the central wire and the rectangular strands.
 
-The dielectric layers between the core and the sheath form the insulation interval of the
-core. The semicon screens are included in this interval as dielectrics with a relative
-permittivity of 1000. Due to this high permittivity, their contribution to the potential
-coefficient of the interval is small compared to that of the XLPE.
+Each dielectric layer between the core and the sheath is a tube of its own. The semicon screens
+are dielectrics with a relative permittivity of 1000. Due to this high permittivity, their
+contribution to the potential coefficient of the core is small compared to that of the XLPE.
 =#
 
-# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
-blueprint = make_blueprint(design)
-conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
-                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
-                  mu_r = blueprint.material[i].mu_r)
-              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
-
-# Dielectric layers of the blueprint, from the inside out:
-layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
-              eps_r = blueprint.dielectric_material[l].eps_r,
-              mu_r = blueprint.dielectric_material[l].mu_r)
-          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
+# Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
+equivalent = CableData(design)
+tubes = [(region = region.tag, r_in = r_in(tube.shape), r_ex = r_ex(tube.shape),
+             rho = resistivity(tube.material.electric),
+             eps_r = permittivity(tube.material.electric),
+             mu_r = permeability(tube.material.electric))
+         for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 
 # Ratio of the core equivalent resistivity to the copper resistivity:
-first(conductors).rho / core_metal.rho
+first(tubes).rho / resistivity(core_metal.electric)
 
 #=
 ## Three-phase system in flat formation
@@ -151,36 +154,41 @@ respectively.
 =#
 
 # Homogeneous earth model and frequency range:
-earth = homogeneous(rho = 1_000.0, eps_r = 10.0) # [Ω·m]
+earth = homogeneous(electric = (; rho = 1_000.0, eps_r = 10.0)) # [Ω·m]
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 
-# Cable positions and cable system for a line 20 km long:
+# Cable positions and cable system:
 placements = [Placement(x, -1.0) for x in (-1.0, 0.0, 1.0)] # [m]
 system = build(CableSystem, fill(design, 3), placements;
     connections = [[:core => 2i - 1, :sheath => 2i] for i in 1:3],
-    id = "cable_380kv_no_armour_ac_flat", line_length = 20_000.0) # [m]
+    id = "cable_380kv_no_armour_ac_flat")
 
 # Line parameters problem at 70 °C:
 problem = LineParametersProblem(system, earth; temperature = 70.0, frequencies) # [°C]
 
 #=
 The current in a stranded core follows the helices of its rectangular strands and also
-circulates around the cable axis, like the current in a solenoid. This effect introduces
-additional magnetic energy in the insulation interval. The blueprint of the cable contains
-the relative permeability of each interval, `mu_r_ins`. This value combines the solenoid
-correction with the mean permeability of the layers. Since the sheath has no lay, the value
-of its interval is the mean permeability of its layers.
+circulates around the cable axis, like the current in a solenoid. The axial field of this
+current lies inside the helices and increases the internal inductance of the core. The
+equivalent of the cable contains the helices of each conductor. Each is a circle, on which one
+layer of strands winds, with the turns per unit length that the layer gives to the current.
+The layers of the core are laid in one direction, so that their turns add. The sheath has no
+lay and no helix.
 =#
 
-# Relative permeability of the core and sheath intervals of the three cables:
-LineCableModels.Engine.CoaxialInput(problem, CoaxialFormulation().options).mu_r_ins
+# Radius and turns per unit length of each helix of the tubes, none for a dielectric:
+[(region = region.tag, helices = [(circle.r, N) for (circle, N) in tube.helices])
+ for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [1/m]
+
+# Linkage of the axial fields of the core and the sheath, as
+# [`solenoid_correction`](@ref LineCableModels.DataModel.solenoid_correction) returns it:
+LineCableModels.DataModel.solenoid_correction(equivalent) # [dimensionless]
 
 #=
 ## Line parameters at power frequency
 
-The bundle and Kron reductions are enabled by default. Since no two terminals share an
-index and no terminal has the index zero, the result retains the six conductors of the
-system. The matrices at the frequency closest to 50 Hz are presented below, with `Z` in Ω/km
+No two terminals share an index, and each of the six conductors of the system has a row in the
+matrices. The matrices at the frequency closest to 50 Hz are presented below, with `Z` in Ω/km
 and `Y` in µS/km, rounded.
 =#
 
@@ -207,38 +215,34 @@ round.(imag(result.Y[:, :, k]) .* 1e9; digits = 1) # [µS/km]
 #=
 ## Sheaths grounded at both ends
 
-Sheaths grounded at both ends of the line are represented by setting their voltage to zero.
-This condition is declared with the index 0, and the Kron reduction eliminates the sheaths
-from the matrices. The resulting system retains the three cores, with the effect of the
-sheath currents included in the reduced matrices.
+The line parameters contain the sheaths as conductors. The length of the line and the grounding of
+the sheaths are given to its π circuit. In the circuit of 10 km below, the voltage of the
+sheaths is zero at the two ends, and the three cores are its rows. The effect of the sheath currents is
+included in the impedance of the cores.
 =#
 
-# Cable system with grounded sheaths:
-grounded = build(CableSystem, fill(design, 3), placements;
-    connections = [[:core => i, :sheath => 0] for i in 1:3],
-    id = "cable_380kv_grounded_sheaths", line_length = 20_000.0) # [m]
-grounded_problem = LineParametersProblem(grounded, earth; temperature = 70.0, frequencies)
-
-# Compute the line parameters and inspect the row labels:
-grounded_result = compute(grounded_problem, CoaxialFormulation())
-grounded_result.terminals
+# π circuit of 10 km with the sheaths grounded at both ends, and its row labels:
+grounded = ExactPi(bothends(result, 10e3, :sheath)) # [m]
+grounded.terminals
 
 # Series impedance of the three cores:
-grounded_result.Z[:, :, k] # [Ω/m]
+impedance(grounded).first[:, :, k] # [Ω]
 
 #=
-## Ideal transposition
+## Transposition
 
-Since the central cable of a flat formation occupies a position different from the outer
-cables, the matrices are not symmetric under a cyclic permutation of the phases. A
-transposed line permutes the positions of the phases along its length. The option
-`transposition = true` replaces each matrix by the mean over the cyclic permutations of its
-rows and columns, so that the entries of each cyclic diagonal become equal.
+The central cable of a flat formation occupies a position different from the outer cables, and
+the matrices are not symmetric under a cyclic permutation of the phases. In a transposed line, the
+phases exchange their positions at the joints. The line below has three sections of equal
+length. Its sheaths are grounded at each joint, and its cores are exchanged there. The entries
+of each cyclic diagonal of the series impedance are then equal, except for the small
+effect of the shunt admittance along the line.
 =#
 
-# Compute the transposed line parameters:
-transposed = compute(grounded_problem, CoaxialFormulation(transposition = true))
-transposed.Z[:, :, k] # [Ω/m]
+# π circuit of 10 km in three sections with the cores transposed:
+section = bothends(result, 10e3 / 3, :sheath) # [m]
+transposed_line = ExactPi(transposed(repeat(section, 3), :core))
+impedance(transposed_line).first[:, :, k] # [Ω]
 
 # Size of the impedance array and number of frequencies:
 size(result.Z), length(result.frequencies)
@@ -252,6 +256,6 @@ This example has demonstrated how to:
 2. Examine the lay parameters, the equivalent resistivity and the solenoid correction of
    the stranded core.
 3. Compute the line parameters of a three-phase system in flat formation.
-4. Eliminate grounded sheaths with the Kron reduction.
-5. Apply the ideal transposition to the reduced matrices.
+4. Ground the sheaths at both ends of the line in its π circuit.
+5. Transpose the phases at the joints of the line.
 =#

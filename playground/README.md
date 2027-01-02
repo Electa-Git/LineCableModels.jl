@@ -86,7 +86,8 @@ Pandoc can turn them into nested HTML sections.
 
 The specimen, `test/fixtures/specimen/`, shows every layout. The tests serve it
 with the other fixtures of `test/fixtures/`, and with no presentation of
-`presentations/`.
+`presentations/`. The script `test/cells.jl` runs the cells of one presentation
+in Julia, without the server, and stops at the first error.
 
 ## Landing page
 

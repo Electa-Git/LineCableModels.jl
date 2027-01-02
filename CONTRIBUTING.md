@@ -9,38 +9,50 @@ code and on its effect on the run time and the allocations of a computation.
 The general practice of pull requests, versions and releases follows
 [ColPrac](https://github.com/SciML/ColPrac). This page states what is specific to the package.
 The design of the package is described in the [package design](docs/src/developers/design.md),
-its architectural tests in the [guards](docs/src/developers/guards.md), and the form of
-docstrings, pages, symbols and tests in the [conventions](docs/src/developers/conventions.md).
+and the form of docstrings, pages, symbols and tests in the
+[conventions](docs/src/developers/conventions.md).
 
 ## Structure of a change
 
 Each feature is placed in the structure described in the
-[package design](docs/src/developers/design.md), where the description of a cable is resolved
-from its declaration and a problem is computed by a formulation on a backend. The structure is
-changed for a feature that does not fit it, and the structure before and after the change is
-shown in the pull request.
+[package design](docs/src/developers/design.md), where a cable is declared as a tree of parts
+and a problem is computed by a formulation on a backend. The structure is changed for a feature
+that does not fit it, and the structure before and after the change is shown in the pull
+request.
 
-The rules of the architecture are the tests of `test/architecture/`. Each test is described on
-the [guards](docs/src/developers/guards.md) page by the failure that it prevents, its exemptions
-and what is asked of a change that it reports.
+The health report, `julia --project=test/health test/health/report.jl`, writes four files
+in `test/health/`:
+
+- `complexity.tsv` lists each definition over a limit of
+  [CodeComplexity](https://github.com/charleskawczynski/CodeComplexity.jl), with its value.
+- `roots.tsv` gives the methods and the roots of each function with more than one method. A
+  root is a method that specializes no other method of its function.
+- `public.tsv` lists the public names of each module.
+- `size.tsv` gives the counts of each module, such as its tokens, definitions, functions and
+  types, and their sums.
+
+A change that moves one of these files includes the new file, so that the pull request shows
+what moved. The report fails no test.
 
 Until version 1.0, a renamed or removed function is renamed or removed everywhere, with its
 sibling names, and the old name is not kept as an alias.
 
 ## Names
 
-Each name of the package is one concept, recorded with its meaning in
-`test/architecture/names.toml`. Before a name is added, these questions are answered in order:
+Each name of the package is one concept. Before a name is added, these questions are answered
+in order:
 
 1. Is the concept a function of Julia or of a dependency? Then the change is a method of that
    function, where its own meaning holds for the type, such as `Base.convert` of a material or
    an earth model to another number type.
 2. Is the concept a function of the package? Then the change is a method of it, where its
-   meaning holds: `validate` checks an input and returns it or throws, `resolve` gives a
-   declared part its geometry, `compute` runs one computation.
+   meaning holds: `validate` checks an input and returns it or throws, `resolve` places
+   a part at a `Placement`, `compute` runs one computation. A method is the same act on
+   another type, with arguments of the same kinds. A change that takes other arguments is
+   another function, and it adds a root to `test/health/roots.tsv`.
 3. Does the equation have a symbol? Then the symbol is the name: `Γ`, `κ`, `Λ`.
 4. Otherwise the term of the cable and electromagnetic literature is proposed, such as `gmr` or
-   `Offset`, with its meaning, in the pull request. The maintainers confirm it.
+   `overlength`, with its meaning, in the pull request. The maintainers confirm it.
 
 A name is the word of the domain for the thing, as a cable engineer would say it. Generic
 words, such as `data`, `info`, `state`, `role`, `record` or `handler`, are not names. In a
@@ -108,10 +120,11 @@ A correction is made where it is proven, for overhead, underground and mixed sys
 every construction that the data model declares, even when it moves the reference results.
 These are then computed again in the same pull request.
 
-In the finite-element extension, each native expression and each constitutive law is written
-once in the GetDP library under `ext/LineCableModelsGmshExt/getdp/`. From Julia, the data of
-the model are written: its numbers and lists, the name of the law of each material group and
-the physical groups of the geometry. A change of the mesh or of the solver rests on the
+In the finite-element extension, each native expression and each constitutive relation is
+written once in the GetDP library under `ext/LineCableModelsGmshExt/getdp/`. From Julia, the
+data of the model are written: its numbers and lists, the name of the relation of each
+material group and the entities of the geometry, from which the native file `geometry.geo`
+declares the physical groups. A change of the mesh or of the solver rests on the
 documentation of Gmsh and GetDP and is checked on the reference systems. The files of a
 computation are written under `.linecablemodels/` in the working directory.
 
@@ -123,13 +136,10 @@ an earlier design instead, it is changed in the pull request that improves the d
 reason. A test is not loosened to make a change pass. The version or the wiring of an external
 program belongs to the package that provides it, and the text of a page is not a test result.
 
-When an architectural test reports, it prints the failure that its form causes and what is
-asked of the change. The change removes that failure. Where the test checks a form rather than
-its stated failure, the argument is given in the pull request, and the maintainers decide.
-
 The checks are scaled to the change. During the work, the test files of the modules that the
-change touches are run. Before a pull request, the whole suite is run. The finite-element tests
-are run when a change modifies the geometry, the mesh or the material laws of the field solve.
+change touches are run. Before a pull request, the whole suite is run. The finite-element
+tests are run when a change modifies the geometry, the mesh or the constitutive relations of
+the field solve.
 
 ## Documentation
 
@@ -150,7 +160,7 @@ A formula:
 
 - [ ] A file of its own in the folder of its family, with `defaults`, `domain` where it has
       bounds, and its physics methods
-- [ ] Its identifier in `FORMULAS` and in `test/architecture/names.toml`
+- [ ] Its identifier in `FORMULAS`
 - [ ] A docstring with its equations, the symbols of the code and its reference, derived again
       from the source
 - [ ] A reference system that exercises it, and its deviations from the finite-element results
@@ -180,11 +190,15 @@ Pkg.test()
 ```
 
 Set `LINECABLEMODELS_FEM=true` to run the finite-element tests instead of the others. They
-download GetDP on first use. Build the documentation with `julia --project=docs docs/make.jl`.
+download GetDP on first use. A test that compares the package with another model has no
+tolerance of its own: its error is a row of `test/references/accuracy.tsv`. Set
+`LINECABLEMODELS_ACCURACY=record` to run these tests alone and write the new rows and the
+smaller errors, and `accept` to write the larger errors too. Build the documentation with `julia --project=docs docs/make.jl`.
 
 Before a pull request:
 
-- `Pkg.test()` passes, with every architectural test of `test/architecture/` at zero.
+- `Pkg.test()` passes.
+- The health report has run, and the files of `test/health/` that it moved are in the change.
 - The formatter leaves the tree unchanged: `using JuliaFormatter; format(".")`, in the SciML
   style that `.JuliaFormatter.toml` sets.
 - Vale and cspell pass, as `.github/prose/files.sh` lists the files.

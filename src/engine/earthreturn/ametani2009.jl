@@ -29,8 +29,9 @@ computation warns for a magnetic earth layer.
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\], with `i` the target and `j` the source, in either order of a mixed pair.
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\], with `i` the target conductor and `j` the source, in either order of a mixed
+pair.
 """
 Formula(::Val{:ametani2009})
 
@@ -43,13 +44,14 @@ function validate(formula::Formula{:ametani2009}, t::Int, s::Int)
     return formula
 end
 
-function (f::Formula{:ametani2009})(::Val{:Z}, i, j, buffers, input, media, s)
-    h_a = max(input.y[i], input.y[j])
-    h_g = -min(input.y[i], input.y[j])
-    y = abs(input.x[i] - input.x[j])
-    m = sqrt(s * μ₀ / media[2].rho)
+function (f::Formula{:ametani2009})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
+    h_a = max(cables[i].y, cables[j].y)
+    h_g = -min(cables[i].y, cables[j].y)
+    y = abs(cables[i].x - cables[j].x)
+    m = sqrt(s * μ₀ / sample.media[2].ρ)
     p = inv(m)
     S = sqrt((h_a + h_g + 2p)^2 + y^2)
     D = hypot(h_a + h_g, y)
-    return s * μ₀ / (2π) * exp(-h_g / p) * log(S / D)
+    return s * μ₀ / (2T(π)) * exp(-h_g / p) * log(S / D)
 end

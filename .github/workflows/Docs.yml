@@ -81,30 +81,9 @@ jobs:
           npm ci --prefix "$tools"
           echo "$tools" >> "$GITHUB_PATH"
           echo "$tools/node_modules/.bin" >> "$GITHUB_PATH"
-          "$tools/vale" sync --no-global --config=.github/prose/vale.ini
-      - name: Select all maintained writing
-        id: prose_inputs
-        run: bash .github/prose/files.sh "$RUNNER_TEMP/prose-reports"
-      - name: Verify writing rules and exclusions
-        shell: bash
-        run: |
-          set -euo pipefail
-          vale test --no-global --config=.github/prose/vale.ini --coverage .github/prose/styles/Project .github/prose/fixtures | tee "$RUNNER_TEMP/prose-reports/rules.log"
-          bash .github/prose/fixtures/check.sh | tee "$RUNNER_TEMP/prose-reports/checks.log"
-      - name: Check prose with Vale
-        if: ${{ !cancelled() && steps.prose_tools.outcome == 'success' && steps.prose_inputs.outcome == 'success' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mapfile -t files < "$RUNNER_TEMP/prose-reports/vale-files.txt"
-          julia --startup-file=no .github/prose/vale-unwrapped.jl --no-global --config=.github/prose/vale.ini --no-color "${files[@]}" 2>&1 | tee "$RUNNER_TEMP/prose-reports/vale.log"
-      - name: Check spelling with cspell
-        if: ${{ !cancelled() && steps.prose_tools.outcome == 'success' && steps.prose_inputs.outcome == 'success' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mapfile -t files < "$RUNNER_TEMP/prose-reports/cspell-files.txt"
-          cspell lint --config=.github/prose/cspell.json --no-progress --no-cache "${files[@]}" 2>&1 | tee "$RUNNER_TEMP/prose-reports/cspell.log"
+      - name: Check the writing
+        if: ${{ !cancelled() && steps.docs_build.outcome == 'success' && steps.prose_tools.outcome == 'success' }}
+        run: bash .github/prose/check.sh "$RUNNER_TEMP/prose-reports"
       - name: Retain writing reports
         if: ${{ !cancelled() && steps.docs_build.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

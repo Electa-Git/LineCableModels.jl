@@ -4,9 +4,8 @@ $(TYPEDEF)
 Supertype of the exact cross-sections of the parts of a cable, in the floating type `T`.
 
 A geometric quantity of a cross-section, such as its area, perimeter, support, distance,
-parallels or moments, is one computation over its contour, `Contour(shape)`. A method of
-such a quantity on one type of cross-section, such as `area` of a `Circular`, reads the
-fields of that type. It returns the value of the computation over the contour.
+parallels or moments, is one computation over its contour, `Contour(shape)`. The centroid
+of a cross-section symmetric about its center is that center, read from its placement.
 """
 abstract type AbstractShape{T <: Real} end
 
@@ -32,8 +31,8 @@ struct Circular{T <: Real} <: AbstractPrimitive{T}
     r::T
     "Placement of the center in the cable cross-section."
     at::Placement{T}
-    function Circular{T}(r::T, at::Placement{T}) where {T <: Real}
-        return validate(new{T}(r, at))
+    function Circular{T}(r, at) where {T <: Real}
+        return new{T}(r, at)
     end
 end
 
@@ -56,10 +55,7 @@ promote to with `Float64`.
 """
 function Circular(r::Real, at::Placement)
     T = promote_type(Float64, typeof(r), eltype(at))
-    return Circular{T}(convert(T, r), convert(Placement{T}, at))
-end
-
-function validate(circle::Circular)
+    circle = Circular{T}(convert(T, r), convert(Placement{T}, at))
     isfinite(circle.r) && circle.r > zero(circle.r) ||
         throw(DomainError(circle.r, "Circular.r must be positive and finite"))
     return circle
@@ -79,8 +75,8 @@ struct Tubular{T <: Real} <: AbstractPrimitive{T}
     ro::T
     "Placement of the center in the cable cross-section."
     at::Placement{T}
-    function Tubular{T}(ri::T, ro::T, at::Placement{T}) where {T <: Real}
-        return validate(new{T}(ri, ro, at))
+    function Tubular{T}(ri, ro, at) where {T <: Real}
+        return new{T}(ri, ro, at)
     end
 end
 
@@ -105,24 +101,13 @@ type that they promote to with `Float64`.
 """
 function Tubular(ri::Real, ro::Real, at::Placement)
     T = promote_type(Float64, typeof(ri), typeof(ro), eltype(at))
-    return Tubular{T}(convert(T, ri), convert(T, ro), convert(Placement{T}, at))
-end
-
-function validate(annulus::Tubular)
+    annulus = Tubular{T}(convert(T, ri), convert(T, ro), convert(Placement{T}, at))
     isfinite(annulus.ri) && annulus.ri >= zero(annulus.ri) ||
         throw(DomainError(annulus.ri, "Tubular.ri must be nonnegative and finite"))
     isfinite(annulus.ro) &&
     nominal(annulus.ro) + tolerance(annulus.ro) >= nominal(annulus.ri) ||
         throw(DomainError(annulus.ro,
             "Tubular.ro must be finite and must not lie below Tubular.ri"))
-    return annulus
-end
-
-# An annulus that follows a part begins at or outside the part's outer radius.
-function validate(annulus::Tubular, inner::Union{Circular, Tubular})
-    radius = r_ex(inner)
-    annulus.ri + tolerance(radius) >= radius || throw(DomainError(annulus.ri,
-        "Tubular.ri must not be less than $radius m, the outer radius of the part inside it"))
     return annulus
 end
 
@@ -143,7 +128,7 @@ struct Rectangular{T <: Real} <: AbstractPrimitive{T}
     "Placement of the center in the cable cross-section."
     at::Placement{T}
     function Rectangular{T}(w::T, h::T, at::Placement{T}) where {T <: Real}
-        return validate(new{T}(w, h, at))
+        return new{T}(w, h, at)
     end
 end
 
@@ -171,10 +156,7 @@ type that they promote to with `Float64`.
 """
 function Rectangular(w::Real, h::Real, at::Placement)
     T = promote_type(Float64, typeof(w), typeof(h), eltype(at))
-    return Rectangular{T}(convert(T, w), convert(T, h), convert(Placement{T}, at))
-end
-
-function validate(rectangle::Rectangular)
+    rectangle = Rectangular{T}(convert(T, w), convert(T, h), convert(Placement{T}, at))
     isfinite(rectangle.w) && rectangle.w > zero(rectangle.w) ||
         throw(DomainError(rectangle.w, "Rectangular.w must be positive and finite"))
     isfinite(rectangle.h) && rectangle.h > zero(rectangle.h) ||
@@ -183,41 +165,36 @@ function validate(rectangle::Rectangular)
 end
 
 """
-$(TYPEDEF)
-
-Declare a distance outward from the outline of the part inside, against which the offset is
-resolved. As the cross-section of a region, it is a layer of that thickness around the
-outline, such as an insulation, a semiconducting screen or a jacket. As the radius of a
-[`CircularPattern`](@ref), it is the clearance between the outline and the members.
-
-$(TYPEDFIELDS)
-"""
-struct Offset{T <: Real}
-    "Distance outward from the outline \\[m\\]."
-    t::T
-    function Offset{T}(t::T) where {T <: Real}
-        return validate(new{T}(t))
-    end
-end
-
-"""
 $(TYPEDSIGNATURES)
 
-Declare the distance `t` \\[m\\] outward from the outline of the part inside.
+Return the layer of thickness `t` \\[m\\] around the outline of `inner`. Around a circle or an
+annulus it is the annulus from the outer radius of `inner` to that radius plus `t`, at the
+placement of `inner`. Around another shape it is `PerforatedShape(parallel, [boundary(inner)])`.
+Its outer outline is the [`parallel`](@ref) of `boundary(inner)` at the distance `t`, and its
+one hole is `boundary(inner)`, whatever the holes of `inner`. The layer around a sector whose
+sides meet has a sector as its outer outline.
 
 # Errors
 
 - Throws `DomainError` when `t` is negative or not finite.
+- Throws `DomainError`, as `parallel(contour, d)` does, where the outward parallel of the
+  contour self-intersects.
 """
-function Offset(t::Real)
-    T = promote_type(Float64, typeof(t))
-    return Offset{T}(convert(T, t))
+function offset(inner::Union{Circular, Tubular}, t::Real)
+    isfinite(t) && t >= zero(t) ||
+        throw(DomainError(t, "the thickness of an offset must be nonnegative and finite"))
+    T = promote_type(eltype(inner), Float64, typeof(t))
+    x = eltype(inner) === T ? inner : map(Base.Fix1(convert, T), inner)
+    arc = first(first(parallel(Contour(boundary(x)), convert(T, t)).paths))::Arc
+    return Tubular{T}(r_ex(x), arc.r, x.at)
 end
-
-function validate(offset::Offset)
-    isfinite(offset.t) && offset.t >= zero(offset.t) ||
-        throw(DomainError(offset.t, "Offset.t must be nonnegative and finite"))
-    return offset
+function offset(inner::AbstractShape, t::Real)
+    isfinite(t) && t >= zero(t) ||
+        throw(DomainError(t, "the thickness of an offset must be nonnegative and finite"))
+    T = promote_type(eltype(inner), Float64, typeof(t))
+    x = eltype(inner) === T ? inner : map(Base.Fix1(convert, T), inner)
+    outline = boundary(x)
+    return PerforatedShape(parallel(outline, convert(T, t)), AbstractShape{T}[outline])
 end
 
 """
@@ -242,15 +219,17 @@ struct SectorShaped{T <: Real} <: AbstractPrimitive{T}
     ro::T
     "Angular span \\[rad\\]."
     span::T
-    "Distance \\[m\\] from the center to the meeting point of the sides, zero if radial."
+    """
+    Distance \\[m\\] from the center to the meeting point of the sides, zero if radial. It is negative for the
+    [`offset`](@ref) of a sector whose sides then meet behind the center.
+    """
     apex::T
     "Radius \\[m\\] of the arc that rounds each convex corner, zero for sharp corners."
     fillet::T
     "Placement of the center of curvature. Its x-axis is the symmetry axis of the sector."
     at::Placement{T}
-    function SectorShaped{T}(ri::T, ro::T, span::T, apex::T, fillet::T,
-            at::Placement{T}) where {T <: Real}
-        return validate(new{T}(ri, ro, span, apex, fillet, at))
+    function SectorShaped{T}(ri, ro, span, apex, fillet, at) where {T <: Real}
+        return new{T}(ri, ro, span, apex, fillet, at)
     end
 end
 
@@ -269,12 +248,9 @@ function SectorShaped(
         ri::Real, ro::Real, span::Real, apex::Real, fillet::Real, at::Placement)
     T = promote_type(Float64, typeof(ri), typeof(ro), typeof(span), typeof(apex),
         typeof(fillet), eltype(at))
-    return SectorShaped{T}(
+    sector = SectorShaped{T}(
         convert(T, ri), convert(T, ro), convert(T, span), convert(T, apex),
         convert(T, fillet), convert(Placement{T}, at))
-end
-
-function validate(sector::SectorShaped)
     isfinite(nominal(sector.ri)) && nominal(sector.ri) >= zero(nominal(sector.ri)) ||
         throw(DomainError(sector.ri, "SectorShaped.ri must be nonnegative and finite"))
     isfinite(nominal(sector.ro)) && nominal(sector.ro) > nominal(sector.ri) ||
@@ -321,6 +297,25 @@ function validate(sector::SectorShaped)
 end
 
 """
+$(TYPEDSIGNATURES)
+
+Return the outline at the distance `t` \\[m\\] outside `outline`. The parallel of a sector whose
+sides meet is a sector with the same angular span and center: its outer radius and its fillet
+are larger by ``t``, and its sides meet ``t / \\sin(\\mathrm{span} / 2)`` before those of
+`outline`, or on the other side of the center. The parallel of any other outline is that of its
+contour.
+"""
+function parallel(outline::AbstractShape{T}, t::T) where {T <: Real}
+    return ArcPolygon{T}(first(parallel(Contour(outline), t).paths))
+end
+function parallel(outline::SectorShaped{T}, t::T) where {T <: Real}
+    (; ri, ro, span, apex, fillet, at) = outline
+    iszero(nominal(ri)) ||
+        return invoke(parallel, Tuple{AbstractShape{T}, T}, outline, t)
+    return SectorShaped{T}(ri, ro + t, span, apex - t / sin(span / 2), fillet + t, at)
+end
+
+"""
 $(TYPEDEF)
 
 Represent an ellipse with semi-axes `a` and `b` along the axes of its placement.
@@ -337,10 +332,10 @@ struct Elliptic{T <: Real} <: AbstractPrimitive{T}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Construct an ellipse through `validate`, with semi-axes in \\[m\\].
+    Construct an ellipse with no check, with semi-axes in \\[m\\].
     """
     function Elliptic{T}(a::T, b::T, at::Placement{T}) where {T <: Real}
-        return validate(new{T}(a, b, at))
+        return new{T}(a, b, at)
     end
 end
 
@@ -349,29 +344,20 @@ $(TYPEDSIGNATURES)
 
 Construct an ellipse at the origin with semi-axes `a` and `b` \\[m\\], promoted with `Float64`.
 """
-function Elliptic(a::Real, b::Real)
-    T = promote_type(Float64, typeof(a), typeof(b))
-    return Elliptic{T}(convert(T, a), convert(T, b), Placement(zero(T), zero(T)))
-end
+Elliptic(a::Real, b::Real) = Elliptic(a, b, Placement(0, 0))
 
 """
 $(TYPEDSIGNATURES)
 
 Construct an ellipse at `at` with semi-axes `a` and `b` \\[m\\], promoted with `Float64`.
+
+# Errors
+
+- Throws `DomainError` when a semi-axis is not positive and finite.
 """
 function Elliptic(a::Real, b::Real, at::Placement)
     T = promote_type(Float64, typeof(a), typeof(b), eltype(at))
-    return Elliptic{T}(convert(T, a), convert(T, b), convert(Placement{T}, at))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check that the semi-axes ``a`` and ``b`` \\[m\\] are positive and finite, and return
-`ellipse`.
-Throw `DomainError` for a semi-axis outside these bounds.
-"""
-function validate(ellipse::Elliptic)
+    ellipse = Elliptic{T}(convert(T, a), convert(T, b), convert(Placement{T}, at))
     isfinite(nominal(ellipse.a)) && nominal(ellipse.a) > zero(nominal(ellipse.a)) ||
         throw(DomainError(ellipse.a, "Elliptic.a must be positive and finite"))
     isfinite(nominal(ellipse.b)) && nominal(ellipse.b) > zero(nominal(ellipse.b)) ||
@@ -388,7 +374,7 @@ $(TYPEDFIELDS)
 """
 struct Polygonal{T <: Real} <: AbstractPrimitive{T}
     "Counterclockwise vertices in the local frame \\[m\\]."
-    vertices::Vector{Tuple{T, T}}
+    vertices::Vector{Complex{T}}
     "Placement of the local frame."
     at::Placement{T}
     @doc """
@@ -397,7 +383,7 @@ struct Polygonal{T <: Real} <: AbstractPrimitive{T}
     Construct a polygon with no check, with vertex coordinates in \\[m\\]. It is used for a
     polygon that the package derives from a checked one, such as a placed polygon.
     """
-    function Polygonal{T}(vertices::Vector{Tuple{T, T}}, at::Placement{T}) where {T <: Real}
+    function Polygonal{T}(vertices::Vector{Complex{T}}, at::Placement{T}) where {T <: Real}
         return new{T}(vertices, at)
     end
 end
@@ -405,69 +391,46 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct a polygon at the origin from `vertices` \\[m\\], promoted with `Float64`,
-through `validate`.
+Construct a polygon at the origin from `vertices` \\[m\\], promoted with `Float64`.
+
+# Errors
+
+- Throws `DomainError` unless the polygon has at least three finite vertices, a positive
+  `area` \\[m²\\], and edges that meet only at adjacent shared ends. Segment intersections
+  use the signs of ``(Q-P)\\times(R-P)``.
 """
-function Polygonal(vertices::AbstractVector{<:Tuple{Real, Real}})
-    T = mapreduce(vertex -> promote_type(map(typeof, vertex)...), promote_type, vertices;
-        init = Float64)
-    return validate(Polygonal{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
-        Placement(zero(T), zero(T))))
+function Polygonal(vertices::AbstractVector{<:Tuple{Real, Real}}, at::Placement = Placement(0, 0))
+    return Polygonal([complex(vertex...) for vertex in vertices], at)
 end
-
-"""
-$(TYPEDSIGNATURES)
-
-Construct a polygon from local `vertices` \\[m\\] at `at`, promoted with `Float64`,
-through `validate`.
-"""
-function Polygonal(vertices::AbstractVector{<:Tuple{Real, Real}}, at::Placement)
-    T = mapreduce(vertex -> promote_type(map(typeof, vertex)...), promote_type, vertices;
+function Polygonal(vertices::AbstractVector{<:Complex}, at::Placement = Placement(0, 0))
+    T = mapreduce(vertex -> real(typeof(vertex)), promote_type, vertices;
         init = promote_type(Float64, eltype(at)))
-    return validate(Polygonal{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
-        convert(Placement{T}, at)))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check for at least three finite vertices, a positive `area` \\[m²\\], and edges that
-meet only at adjacent shared ends. Segment intersections use the signs of
-``(Q-P)\\times(R-P)``. Return `polygon`, or throw `DomainError`.
-"""
-function validate(polygon::Polygonal)
+    polygon = Polygonal{T}(convert(Vector{Complex{T}}, vertices), convert(Placement{T}, at))
     vertices = polygon.vertices
     n = length(vertices)
     n >= 3 || throw(DomainError(vertices, "Polygonal needs at least three vertices"))
-    all(isfinite(nominal(x)) for vertex in vertices for x in vertex) ||
+    all(isfinite ∘ nominal, vertices) ||
         throw(DomainError(vertices, "Polygonal coordinates must be finite"))
     nominal(area(polygon)) > 0 ||
         throw(DomainError(vertices, "Polygonal signed area must be positive"))
     for i in 1:n
         P, Q = vertices[i], vertices[mod1(i + 1, n)]
-        any(!iszero(nominal(x)) for x in Q .- P) ||
+        iszero(nominal(Q - P)) &&
             throw(DomainError(vertices, "Polygonal edges must have distinct ends"))
         for j in (i + 1):n
             R, S = vertices[j], vertices[mod1(j + 1, n)]
             if j == i + 1 || (i == 1 && j == n)
                 a, b, c = j == i + 1 ? (P, Q, S) : (R, S, Q)
-                cross = (b[1] - a[1]) * (c[2] - b[2]) -
-                        (b[2] - a[2]) * (c[1] - b[1])
-                dot = sum((b .- a) .* (c .- b))
-                iszero(nominal(cross)) && nominal(dot) <= zero(nominal(dot)) &&
+                dot, cross = nominal.(reim(conj(b - a) * (c - b)))
+                iszero(cross) && dot <= 0 &&
                     throw(DomainError(vertices, "Polygonal adjacent edges must not overlap"))
                 continue
             end
-            crosses = ((Q[1] - P[1]) * (R[2] - P[2]) - (Q[2] - P[2]) * (R[1] - P[1]),
-                (Q[1] - P[1]) * (S[2] - P[2]) - (Q[2] - P[2]) * (S[1] - P[1]),
-                (S[1] - R[1]) * (P[2] - R[2]) - (S[2] - R[2]) * (P[1] - R[1]),
-                (S[1] - R[1]) * (Q[2] - R[2]) - (S[2] - R[2]) * (Q[1] - R[1]))
-            if min(nominal(P[1]), nominal(Q[1])) <= max(nominal(R[1]), nominal(S[1])) &&
-               min(nominal(R[1]), nominal(S[1])) <= max(nominal(P[1]), nominal(Q[1])) &&
-               min(nominal(P[2]), nominal(Q[2])) <= max(nominal(R[2]), nominal(S[2])) &&
-               min(nominal(R[2]), nominal(S[2])) <= max(nominal(P[2]), nominal(Q[2])) &&
-               nominal(crosses[1]) * nominal(crosses[2]) <= 0 &&
-               nominal(crosses[3]) * nominal(crosses[4]) <= 0
+            side(a, b, c) = nominal(imag(conj(b - a) * (c - a)))
+            apart(x) = max(x(P), x(Q)) < min(x(R), x(S)) ||
+                       max(x(R), x(S)) < min(x(P), x(Q))
+            if !apart(real ∘ nominal) && !apart(imag ∘ nominal) &&
+               side(P, Q, R) * side(P, Q, S) <= 0 && side(R, S, P) * side(R, S, Q) <= 0
                 throw(DomainError(vertices, "Polygonal edges must not cross or touch"))
             end
         end
@@ -480,45 +443,38 @@ $(TYPEDEF)
 
 Represent a cross-section with holes: the outer cross-section without the cross-sections
 inside it, such as the fill between the wires of a course. `PerforatedShape(outer, holes)`
-constructs it in the type that `outer` and `holes` promote to.
+constructs it in the type that `outer` and `holes` promote to. The type of the holes is their
+common type: `Circular{T}` where each of them is a circle.
 
 $(TYPEDFIELDS)
 """
-struct PerforatedShape{
-    T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape{T}}} <:
+struct PerforatedShape{T <: Real, O <: AbstractShape{T}, H <: AbstractShape{T}} <:
        AbstractShape{T}
     "Outer cross-section."
     outer::O
     "Outlines removed from the outer one. They lie inside it, and each lies outside the others."
-    holes::H
+    holes::Vector{H}
+    function PerforatedShape{T}(outer::O, holes::AbstractVector) where {T <: Real, O}
+        # `map` gives the vector the type of its elements.
+        typed = isempty(holes) ? AbstractShape{T}[] : map(identity, holes)
+        return new{T, O, eltype(typed)}(outer, typed)
+    end
 end
 
 function PerforatedShape(outer::AbstractShape, holes::AbstractVector)
     T = mapreduce(eltype, promote_type, holes; init = eltype(outer))
-    return PerforatedShape(map(x -> convert(T, x), outer),
+    return PerforatedShape{T}(map(x -> convert(T, x), outer),
         AbstractShape{T}[map(x -> convert(T, x), hole) for hole in holes])
 end
 
-"""
-$(TYPEDEF)
-
-Represent the outline at the center of a cable, before its first part. The cross-section of
-the first part is the declared one.
-"""
-struct EmptyBoundary
-    EmptyBoundary() = new()
-end
-
 Base.eltype(::AbstractShape{T}) where {T} = T
-Base.eltype(::Offset{T}) where {T} = T
 
 """
     issubset(B::AbstractShape, A::AbstractShape)
 
 Return whether the outline `B` lies within the region of `A`, written `B ⊆ A`.
-For a circle or annulus `A`, translate `B` to the frame centered on `A` as
-`C = resolve(Placement(-A.at.x, -A.at.y), B)`. Compare ``support(C)≤r_ex(A)+tol``
-and ``distance(C)+tol≥r_in(A)``, each tolerance computed from the radius it compares.
+For a circle or annulus `A` of center ``c``, compare ``far(B,c)≤r_ex(A)+tol`` and
+``distance(B,c)+tol≥r_in(A)``, each tolerance computed from the radius it compares.
 
 For a rectangle, polygon, arc polygon or sector `A`, each curve of the outer path of `B`
 lies within the contour of `A`. That is `⊆` of a curve and a contour. The test is exact for
@@ -533,202 +489,105 @@ and the test compares it too. The comparison of a support ``x`` \\[m\\] is made 
 tolerance ``√eps(float(x))max(1,x)``.
 
 The arithmetic is done in the promoted coordinate type. Decisions and the stop criterion are
-made on `nominal` values. A perforated `B` is tested by its outer boundary.
+made on `nominal` values. Each test of a perforated `B` reads its outer path, except
+``distance(B,c)``, whose nearest point can lie on a hole.
 """
 function Base.issubset(B::AbstractShape, A::Union{Circular, Tubular})
-    C = resolve(Placement(-A.at.x, -A.at.y), B)
+    c = A.at(0)
     outer = nominal(r_ex(A))
     inner = nominal(r_in(A))
-    return nominal(support(C)) <= outer + tolerance(outer) &&
-           nominal(distance(C)) + tolerance(inner) >= inner
+    return nominal(far(B, c)) <= outer + tolerance(outer) &&
+           (iszero(inner) || nominal(distance(B, c)) + tolerance(inner) >= inner)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return whether the outline of `B` touches the circle `A`. Translate `B` to the frame
-centered on `A` as `C = resolve(Placement(-A.at.x, -A.at.y), B)`. Compare ``support(C)`` and
-``distance(C)`` with the radius ``r`` of `A` within the tolerance
+Return whether the outline of `B` touches the circle `A` of center ``c``: whether the
+nearest or the farthest point of `B` from ``c`` lies on that circle. Compare ``far(B,c)``
+and ``distance(B,c)`` with the radius ``r`` of `A` within the tolerance
 ``√eps(float(r))max(1,r)``. Lengths are in \\[m\\], and the comparisons are made on
-`nominal` values. `⊆` and `isdisjoint` compare a content with a circle of its container
-within the same tolerance. A content that they accept within that tolerance of the circle
-touches it.
+`nominal` values.
+
+The test misses a circle `A` in the region of `B` that touches its outline from inside,
+since ``distance(B,c)`` is zero there. For a circle `B`, `istangent(A, B)` finds it. `⊆` and
+`isdisjoint` compare a content with a circle of its container within the same tolerance. A
+content that they accept within that tolerance of the circle touches it.
 """
 function istangent(B::AbstractShape, A::Circular)
-    C = resolve(Placement(-A.at.x, -A.at.y), B)
-    radius = nominal(A.r)
-    return abs(nominal(support(C)) - radius) <= tolerance(radius) ||
-           abs(nominal(distance(C)) - radius) <= tolerance(radius)
+    c, radius = A.at(0), nominal(A.r)
+    return abs(nominal(far(B, c)) - radius) <= tolerance(radius) ||
+           abs(nominal(distance(B, c)) - radius) <= tolerance(radius)
 end
 
 """
     area(shape)
 
-Return the cross-sectional area of `shape` \\[m²\\]:
-
-```math
-A_\\mathrm{circle} = \\pi r^2, \\qquad
-A_\\mathrm{annulus} = \\pi \\left(r_o^2 - r_i^2\\right), \\qquad
-A_\\mathrm{rectangle} = w h, \\qquad
-A_\\mathrm{sector} = \\frac{\\Delta\\phi}{2} \\left(r_o^2 - r_i^2\\right),
-```
-
-where ``r`` is the radius of a circle and ``r_i`` and ``r_o`` are inner and outer radii
-\\[m\\]. The width and height of a rectangle are ``w`` and ``h`` \\[m\\], and
-``\\Delta\\phi`` \\[rad\\] is the angular span of a sector. A [`PerforatedShape`](@ref)
-has the area of its outer cross-section less the areas of its holes. The area of a sector
-with displaced sides or fillets, and of an arc polygon, is the area of its contour by
-Green's theorem.
-
-The area of an ellipse is ``A=πab``, and that of a polygon
-``A=\\sum_i(x_i y_{i+1}-y_i x_{i+1})/2``.
-The area of a layer is the area inside its outer parallel less that of the wrapped outline:
-``Pt+πt²`` for a convex outline of perimeter ``P``.
+Return the cross-sectional area of `shape` \\[m²\\]: the area of its contour by Green's
+theorem, or in closed form for a circle and an annulus. The area of a perforated
+cross-section is that of its outer cross-section less those of its holes. The area of a layer
+is then ``Pt+πt²`` for a convex outline of perimeter ``P``.
 """
+area(shape::AbstractShape) = area(Contour(shape))
 area(circle::Circular) = π * circle.r^2
-area(annulus::Tubular) = π * (annulus.ro^2 - annulus.ri^2)
-area(rectangle::Rectangular) = rectangle.w * rectangle.h
-function area(sector::SectorShaped)
-    if iszero(sector.apex) && iszero(nominal(sector.fillet))
-        return sector.span * (sector.ro^2 - sector.ri^2) / 2
-    end
-    return area(Contour(sector))
-end
+area(annulus::Tubular) = π * (annulus.ro - annulus.ri) * (annulus.ro + annulus.ri)
 function area(shape::PerforatedShape{T}) where {T}
-    return area(shape.outer) - sum(hole -> area(hole)::T, shape.holes; init = zero(T))
+    return area(shape.outer)::T - sum(hole -> area(hole)::T, shape.holes; init = zero(T))
 end
 
 """
     centroid(shape)
-    centroid(shapes)
 
-Return the centroid `(x, y)` of `shape`, or of the disjoint `shapes` together, in the cable
-cross-section \\[m\\]. For an annular sector, the centroid lies on its symmetry axis at the
-distance
-
-```math
-d = \\frac{4 \\sin(\\Delta\\phi / 2) \\left(r_o^3 - r_i^3\\right)}
-    {3 \\Delta\\phi \\left(r_o^2 - r_i^2\\right)}
-```
-
-from its center of curvature, where ``\\Delta\\phi`` is its angular span and ``r_i`` and ``r_o``
-are its inner and outer radii. A circle and an annulus have their centroid at their center. A
-[`PerforatedShape`](@ref) of area ``A`` has the centroid
-
-```math
-\\mathbf c = \\mathbf c_o - \\frac{1}{A} \\sum_h A_h \\left(\\mathbf c_h - \\mathbf c_o\\right),
-```
-
-where ``\\mathbf c_o`` is the centroid of its outer cross-section, and ``A_h`` and
-``\\mathbf c_h`` are the area and centroid of each hole. A rectangle's centroid is its
-center. The centroid of a rounded sector or of an arc polygon is that of its contour.
-
-An ellipse's centroid is its center. The centroid of a polygon is
-``c=\\sum_i(v_i+v_{i+1})(v_i\\times v_{i+1})/(6A)`` in its frame, then placed by its
-placement. Disjoint shapes of areas ``A_i`` and centroids ``\\mathbf c_i`` have together the
-centroid
-
-```math
-\\mathbf c = \\mathbf c_1 + \\frac{1}{A} \\sum_i A_i \\left(\\mathbf c_i - \\mathbf c_1\\right),
-```
-
-where ``A = \\sum_i A_i`` and ``\\mathbf c_1`` is the centroid of `first(shapes)`.
+Return the centroid ``x+\\mathrm{i}y`` of `shape` in the cable cross-section \\[m\\]: that
+of its contour. A circle, an annulus, a rectangle and an ellipse are symmetric about their
+center, which is their centroid exactly. A member of a lay whose center lies on the axis
+then has the lay radius zero, and its wire runs straight.
 """
-centroid(shape::Union{Circular, Tubular}) = (shape.at.x, shape.at.y)
+centroid(shape::AbstractShape) = centroid(Contour(shape))
+centroid(shape::Union{Circular, Tubular, Rectangular, Elliptic}) = shape.at(0)
 
-function centroid(sector::SectorShaped)
-    if !(iszero(sector.apex) && iszero(nominal(sector.fillet)))
-        return centroid(Contour(sector))
-    end
-    d = 4sin(sector.span / 2) * (sector.ro^3 - sector.ri^3) /
-        (3sector.span * (sector.ro^2 - sector.ri^2))
-    return sector.at((d, zero(d)))
+"""
+    distance(shape, m)
+
+Return the radius of the largest circle about the point `m` that does not overlap `shape`
+\\[m\\]: the distance of its contour from `m`. When `m` lies in a hole of a perforated
+shape, it is the distance of the nearest point of the hole. Without `m`, the point is the
+origin.
+"""
+function distance(shape::AbstractShape, m::Complex = zero(Complex{eltype(shape)}))
+    return distance(Contour(shape), m)
 end
-
-function centroid(shape::PerforatedShape{T}) where {T}
-    x₀, y₀ = centroid(shape.outer)
-    x, y = zero(T), zero(T)
-    for hole in shape.holes
-        x, y = (x, y) .- (area(hole)::T) .* ((centroid(hole)::Tuple{T, T}) .- (x₀, y₀))
-    end
-    return (x₀, y₀) .+ (x, y) ./ area(shape)
-end
-
-function centroid(shapes::AbstractVector{<:AbstractShape})
-    x₀, y₀ = centroid(first(shapes))
-    total = sum(area, shapes)
-    x = x₀ + sum(shape -> area(shape) * (first(centroid(shape)) - x₀), shapes) / total
-    y = y₀ + sum(shape -> area(shape) * (last(centroid(shape)) - y₀), shapes) / total
-    return (x, y)
+function distance(shape::Union{Circular, Tubular}, m::Complex = zero(Complex{eltype(shape)}))
+    d = distance(shape.at(0) - m)
+    return max(zero(d), d - r_ex(shape), r_in(shape) - d)
 end
 
 """
-    support(shape)
+    far(shape, m)
 
-Return the radius of the smallest circle about the origin that contains `shape` \\[m\\],
-the distance of its farthest point from the origin. For a circle or an annulus, it is
-
-```math
-S = \\sqrt{x_c^2 + y_c^2} + r_o,
-```
-
-where ``(x_c, y_c)`` is the center of `shape` and ``r_o`` its outer radius \\[m\\]. The
-support of a [`PerforatedShape`](@ref) is that of its outer cross-section. Of a polygon,
-it is the distance of the farthest vertex. The support of a rectangle, a sector, an
-ellipse or an arc polygon is that of its contour.
-
-`support(shape, φ)` returns the support function ``\\max(x\\cos φ+y\\sin φ)`` \\[m\\]
-of `shape` in the direction `φ` \\[rad\\]: the support of its contour in that direction. For
-a `PerforatedShape`, it is that of its outer cross-section, and for a layer that of its
-parallel boundary.
-
-Holes do not change the support, so for an annulus or a sector it is the support of the
-convex hull.
+Return the radius of the smallest circle about the point `m` that contains `shape` \\[m\\]:
+the far distance of its contour from `m`. Holes do not change it, so for an annulus or a
+sector it is that of the convex hull. Without `m`, the point is the origin.
 """
-support(circle::Circular) = distance(circle.at) + circle.r
-support(annulus::Tubular) = distance(annulus.at) + annulus.ro
-support(shape::AbstractShape) = support(Contour(shape))
-support(shape::PerforatedShape) = support(shape.outer)
-
-"""
-    distance(shape)
-
-Return the radius of the largest circle about the origin that does not overlap `shape`
-\\[m\\]. For a circle or an annulus, it is
-
-```math
-\\max(0, d - r_o, r_i - d),
-```
-
-where ``d`` is the distance from the origin to the center of `shape`, and ``r_i`` and
-``r_o`` are its inner and outer radii. The inner radius of a circle is zero.
-
-For any other shape, it is the distance of its contour. When the origin lies in a hole of a
-perforated shape, the distance is that of the nearest point of the hole.
-"""
-distance(circle::Circular) = max(zero(circle.r), distance(circle.at) - circle.r)
-
-function distance(shape::Tubular)
-    offset = distance(shape.at)
-    return max(zero(offset), offset - shape.ro, shape.ri - offset)
+function far(shape::AbstractShape, m::Complex = zero(Complex{eltype(shape)}))
+    return far(Contour(shape), m)
 end
-
-distance(shape::AbstractShape) = distance(Contour(shape))
+function far(shape::Union{Circular, Tubular}, m::Complex = zero(Complex{eltype(shape)}))
+    return distance(shape.at(0) - m) + r_ex(shape)
+end
 
 """
     boundary(shape)
 
-Return the outline of `shape`. A circle, rectangle, sector, ellipse, polygon and arc polygon
-are their own outlines. The outline of an annulus is the circle of its outer radius. The
-outline of a [`PerforatedShape`](@ref) is the outline of its outer cross-section. The next
-part is resolved against the outline, and the outline is removed from the fill of a group or
-an enclosure.
+Return the outline of `shape`. A shape with no hole is its own outline. The outline of an
+annulus is the circle of its outer radius. The outline of a [`PerforatedShape`](@ref) is the
+outline of its outer cross-section. The next part is resolved against the outline, and the
+outline is removed from the fill of a stranded part or an enclosure.
 """
 function boundary end
 
-boundary(circle::Circular) = circle
-boundary(annulus::Tubular) = Circular(annulus.ro, annulus.at)
-boundary(sector::SectorShaped) = sector
+boundary(shape::AbstractShape) = shape
+boundary(annulus::Tubular{T}) where {T} = Circular{T}(annulus.ro, annulus.at)
 boundary(shape::PerforatedShape) = boundary(shape.outer)
 
 """
@@ -753,36 +612,26 @@ r_ex(circle::Circular) = circle.r
 r_ex(annulus::Tubular) = annulus.ro
 r_ex(sector::SectorShaped) = sector.ro
 
-# An annulus whose radii tie has no width, and neither has an offset of no thickness, each
-# decided on `nominal` within `tolerance`. They are empty. Any other primitive has a width.
+# An annulus whose radii tie has no width, decided on `nominal` within `tolerance`. It is
+# empty. Any other shape has a width.
 function Base.isempty(annulus::Tubular)
     return nominal(annulus.ro) - nominal(annulus.ri) <= tolerance(annulus.ro)
 end
-Base.isempty(offset::Offset) = nominal(offset.t) <= tolerance(offset.t)
-Base.isempty(::AbstractPrimitive) = false
-
-# The first part of a cable keeps its declared cross-section.
-resolve(::EmptyBoundary, primitive::AbstractPrimitive) = primitive
-
-# An offset around a circle or an annulus is an annulus: its outer radius is the parallel's.
-function resolve(inner::Union{Circular, Tubular}, offset::Offset)
-    arc = first(parallel(Contour(boundary(inner)), offset.t).outer)::Arc
-    return Tubular(r_ex(inner), arc.r, inner.at)
-end
-
-# A declared annulus keeps its radii and takes the placement of the part inside it.
-function resolve(inner::Union{Circular, Tubular}, annulus::Tubular)
-    return Tubular(validate(annulus, inner).ri, annulus.ro, inner.at)
-end
+Base.isempty(::AbstractShape) = false
 
 # Each method composes `at` with the placement of the part that it places.
-resolve(at::Placement, circle::Circular) = Circular(circle.r, at * circle.at)
+function resolve(at::Placement, circle::Circular)
+    placed = at * circle.at
+    return Circular{eltype(placed)}(circle.r, placed)
+end
 function resolve(at::Placement, annulus::Tubular)
-    return Tubular(annulus.ri, annulus.ro, at * annulus.at)
+    placed = at * annulus.at
+    return Tubular{eltype(placed)}(annulus.ri, annulus.ro, placed)
 end
 function resolve(at::Placement, sector::SectorShaped)
-    return SectorShaped(
-        sector.ri, sector.ro, sector.span, sector.apex, sector.fillet, at * sector.at)
+    placed = at * sector.at
+    return SectorShaped{eltype(placed)}(
+        sector.ri, sector.ro, sector.span, sector.apex, sector.fillet, placed)
 end
 function resolve(at::Placement, shape::PerforatedShape)
     outer = resolve(at, shape.outer)
@@ -790,70 +639,23 @@ function resolve(at::Placement, shape::PerforatedShape)
         AbstractShape{eltype(outer)}[resolve(at, hole) for hole in shape.holes])
 end
 
-Base.map(f, circle::Circular) = Circular(f(circle.r), map(f, circle.at))
-function Base.map(f, annulus::Tubular)
-    return Tubular(f(annulus.ri), f(annulus.ro), map(f, annulus.at))
-end
-function Base.map(f, rectangle::Rectangular)
-    w, h = f(rectangle.w), f(rectangle.h)
-    at = map(f, rectangle.at)
-    T = promote_type(Float64, typeof(w), typeof(h), eltype(at))
-    return Rectangular{T}(convert(T, w), convert(T, h), convert(Placement{T}, at))
-end
-Base.map(f, offset::Offset) = Offset(f(offset.t))
+"""
+    support(shape, φ)
 
-# The line of an offset in the printed tree of a part.
-printnode(io::IO, offset::Offset) = print(io, "Offset(", offset.t, ")")
-function Base.map(f, sector::SectorShaped)
-    return SectorShaped(f(sector.ri), f(sector.ro), f(sector.span), f(sector.apex),
-        f(sector.fillet), map(f, sector.at))
-end
-# A perforated cross-section or a polygon equals another when their fields are equal, and
-# equal ones have one hash.
-function Base.:(==)(a::PerforatedShape, b::PerforatedShape)
-    a.outer == b.outer && a.holes == b.holes
-end
-function Base.hash(shape::PerforatedShape, h::UInt)
-    return hash(shape.holes, hash(shape.outer, hash(:PerforatedShape, h)))
-end
-Base.:(==)(a::Polygonal, b::Polygonal) = a.vertices == b.vertices && a.at == b.at
-function Base.hash(polygon::Polygonal, h::UInt)
-    return hash(polygon.at, hash(polygon.vertices, hash(:Polygonal, h)))
-end
-
-function Base.map(f::F, shape::PerforatedShape) where {F}
-    outer = map(f, shape.outer)
-    return PerforatedShape(outer,
-        AbstractShape{eltype(outer)}[map(f, hole) for hole in shape.holes])
-end
-
-centroid(rectangle::Rectangular) = (rectangle.at.x, rectangle.at.y)
-boundary(rectangle::Rectangular) = rectangle
-
+Return the support function ``\\max(x\\cos φ+y\\sin φ)`` \\[m\\] of `shape` in the direction
+`φ` \\[rad\\]: that of its contour. Holes do not change it, so for an annulus or a sector it
+is the support of the convex hull, and for a layer that of its parallel boundary.
+"""
 support(shape::AbstractShape, φ::Real) = support(Contour(shape), φ)
-support(shape::PerforatedShape, φ::Real) = support(shape.outer, φ)
 
 """
     perimeter(shape)
 
-Return the length of every outer and hole curve of `shape` \\[m\\]:
-
-``P_\\mathrm{circle}=2πr``, ``P_\\mathrm{annulus}=2π(r_i+r_o)`` and
-``P_\\mathrm{rectangle}=2(w+h)``, where the radii, width and height are in \\[m\\].
-For a sector, an arc polygon and a [`PerforatedShape`](@ref), it is the sum of the lengths
-of the curves of the contour.
-An ellipse has ``P=4aE(1-b²/a²)``, with ``E`` the complete elliptic integral of the
-second kind.
-
-The formula also holds for ``b>a``. The perimeter of a polygon is the sum of the lengths
-of its edges. The perimeter of a layer is the sum of the perimeters of its parallel boundary
-and its hole.
+Return the length of every outer and hole curve of `shape` \\[m\\]: the sum of the lengths
+of the curves of its contour. The perimeter of a layer is the sum of the perimeters of its
+parallel boundary and its hole.
 """
-perimeter(circle::Circular{T}) where {T} = 2T(π) * circle.r
-perimeter(annulus::Tubular{T}) where {T} = 2T(π) * (annulus.ri + annulus.ro)
-perimeter(rectangle::Rectangular) = 2 * (rectangle.w + rectangle.h)
-perimeter(sector::SectorShaped) = perimeter(Contour(sector))
-perimeter(shape::PerforatedShape) = perimeter(Contour(shape))
+perimeter(shape::AbstractShape) = perimeter(Contour(shape))
 
 """
 $(TYPEDSIGNATURES)
@@ -868,36 +670,6 @@ function resolve(at::Placement, rectangle::Rectangular)
     return Rectangular{T}(convert(T, rectangle.w), convert(T, rectangle.h),
         convert(Placement{T}, placed))
 end
-
-area(ellipse::Elliptic) = π * ellipse.a * ellipse.b
-function area(polygon::Polygonal)
-    vertices = polygon.vertices
-    return sum(vertices[i][1] * vertices[mod1(i + 1, length(vertices))][2] -
-               vertices[i][2] * vertices[mod1(i + 1, length(vertices))][1]
-    for i in eachindex(vertices)) / 2
-end
-centroid(ellipse::Elliptic) = (ellipse.at.x, ellipse.at.y)
-function centroid(polygon::Polygonal{T}) where {T}
-    x, y = zero(T), zero(T)
-    vertices = polygon.vertices
-    for i in eachindex(vertices)
-        P, Q = vertices[i], vertices[mod1(i + 1, length(vertices))]
-        cross = P[1] * Q[2] - P[2] * Q[1]
-        x += (P[1] + Q[1]) * cross
-        y += (P[2] + Q[2]) * cross
-    end
-    return polygon.at((x, y) ./ (6area(polygon)))
-end
-function support(polygon::Polygonal)
-    return maximum(hypot(polygon.at(vertex)...) for vertex in polygon.vertices)
-end
-perimeter(ellipse::Elliptic) = 4ellipse.a * ellipe(1 - ellipse.b^2 / ellipse.a^2)
-function perimeter(polygon::Polygonal)
-    return sum(hypot((polygon.vertices[mod1(i + 1, length(polygon.vertices))] .-
-                      polygon.vertices[i])...) for i in eachindex(polygon.vertices))
-end
-boundary(ellipse::Elliptic) = ellipse
-boundary(polygon::Polygonal) = polygon
 
 """
 $(TYPEDSIGNATURES)
@@ -919,44 +691,5 @@ unchanged.
 function resolve(at::Placement, polygon::Polygonal)
     placed = at * polygon.at
     T = promote_type(eltype(placed), eltype(polygon))
-    return Polygonal{T}(Tuple{T, T}[convert.(T, vertex) for vertex in polygon.vertices],
-        convert(Placement{T}, placed))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Map the semi-axes \\[m\\] and placement of `ellipse` by ``x\\mapsto f(x)``.
-"""
-function Base.map(f, ellipse::Elliptic)
-    return Elliptic(f(ellipse.a), f(ellipse.b), map(f, ellipse.at))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Map the local vertex coordinates \\[m\\] and placement of `polygon` by ``x\\mapsto f(x)``.
-"""
-function Base.map(f, polygon::Polygonal)
-    return Polygonal([map(f, vertex) for vertex in polygon.vertices], map(f, polygon.at))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Resolve a distance ``t`` \\[m\\] outward over the outer boundary of `shape`.
-Return the layer of thickness `t`, ``PerforatedShape(parallel,[boundary(shape)])``.
-The outer outline of the layer is the parallel of the contour of `boundary(shape)`, which
-is its `boundary`. Its one hole is `boundary(shape)`, whatever the holes of `shape`.
-
-# Errors
-
-Throws `DomainError`, as `parallel(contour, d)` does, where the outward parallel of the
-contour self-intersects.
-"""
-function resolve(shape::AbstractShape, offset::Offset)
-    T = promote_type(eltype(shape), typeof(offset.t))
-    return PerforatedShape(
-        ArcPolygon{T}(parallel(Contour(boundary(shape)), offset.t).outer),
-        AbstractShape{eltype(shape)}[boundary(shape)])
+    return Polygonal{T}(convert(Vector{Complex{T}}, polygon.vertices), convert(Placement{T}, placed))
 end

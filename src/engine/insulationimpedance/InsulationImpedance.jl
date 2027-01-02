@@ -3,15 +3,16 @@
 
 Compute the magnetic term of the series impedance across an annular dielectric layer. Above
 order 0, the layer is represented at each order ``n`` by a loaded line, the method defined
-for `AbstractInsulationImpedance` and common to the formulas of the family. The equations of
+for `Formula` and common to the formulas of the family. The equations of
 the formula `:id` and its callables are documented in the docstring of `Formula(Val(:id))`.
 """
 module InsulationImpedance
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ...Commons: defaults, validate
+import ...Commons: defaults
 using ...Commons: FormulationOptions
-using ..Engine: AbstractInsulationImpedance
+using ...DataModel: Circular, Tubular
+using ..Engine: AbstractFormula
 
 export Formula, FORMULAS
 
@@ -27,7 +28,7 @@ identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractInsulationImpedance
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}
@@ -57,12 +58,6 @@ Build the formula named by `ID` with its declared defaults and supplied options.
 - Throws `ArgumentError` for an unknown identifier or option.
 """
 Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID}; kw...))
-
-# An identifier without a formula has no defaults.
-function defaults(::Type{Formula{ID}}) where {ID}
-    throw(ArgumentError(
-        "unknown insulation-impedance formula :$ID; the formulas are $FORMULAS"))
-end
 
 include("ametani1980.jl")
 

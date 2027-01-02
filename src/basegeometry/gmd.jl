@@ -16,360 +16,286 @@ where ``θ=φ0+t\\,span``, ``a,b`` are semi-axes \\[m\\], ``d`` is the normal
 offset \\[m\\], and ``span`` and ``φ0`` are angles \\[rad\\].
 """
 function derivative(curve::Segment, t::Real)
-    return curve.q .- curve.p
+    return curve.q - curve.p
 end
 
 function derivative(curve::Arc, t::Real)
-    θ = t * curve.span
-    dx, dy = (-curve.r * curve.span * sin(θ), curve.r * curve.span * cos(θ))
-    cosine, sine = cos(curve.at.φ), sin(curve.at.φ)
-    return (cosine * dx - sine * dy, sine * dx + cosine * dy)
+    return im * curve.r * curve.span * cis(curve.at.φ + t * curve.span)
 end
 
 function derivative(curve::EllipticArc, t::Real)
-    θ = curve.φ0 + t * curve.span
-    ρ = hypot(curve.a * sin(θ), curve.b * cos(θ))
-    factor = curve.span * (1 + curve.offset * curve.a * curve.b / ρ^3)
-    dx, dy = (-curve.a * sin(θ) * factor, curve.b * cos(θ) * factor)
-    cosine, sine = cos(curve.at.φ), sin(curve.at.φ)
-    return (cosine * dx - sine * dy, sine * dx + cosine * dy)
+    sine, cosine = sincos(curve.φ0 + t * curve.span)
+    v = complex(-curve.a * sine, curve.b * cosine)
+    return curve.span * (1 + curve.offset * curve.a * curve.b / abs(v)^3) * v *
+           cis(curve.at.φ)
+end
+
+"""
+$(TYPEDEF)
+
+Represent the logarithmic energy of two regions,
+
+```math
+I = \\int\\int \\log\\frac{1}{|x-y|}\\,dμ_A(x)\\,dμ_B(y),
+```
+
+with ``μ`` the uniform unit measure of a region, or the unit mass of a point. Their geometric
+mean distance is ``\\log g = -I`` [grover1981inductance](@cite). A region is given by its
+[`Contour`](@ref), or by a shape of the data model. For a curve `B`, ``I`` is the term of
+that curve in the boundary form of the integral over its region's area. With a curve `A`, it
+is the term of the two curves in the double contour form. With a round region `A`, it is the
+term of its measure against the curve.
+
+[`integrate`](@ref) evaluates it, with the controls of [`defaults`](@ref) and the data of
+each region that [`initialize_buffers`](@ref) prepared.
+
+$(TYPEDFIELDS)
+"""
+struct LogEnergyIntegral{P, Q}
+    "First region, point or curve."
+    A::P
+    "Second region or curve."
+    B::Q
+end
+
+# The Gauss rule of order 32 on (0, 1). It costs 72 µs to build, and is built once.
+const RULE = let (x, w) = QuadGK.gauss(32)
+    ((x .+ 1) ./ 2, w ./ 2)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the geometric mean distance of the regions bounded by `A` and `B`, in \\[m\\]. For a
-region paired with itself, the result is its geometric mean radius. By Grover's definition
-[grover1981inductance](@cite) and the double contour identity,
+Return the controls of [`LogEnergyIntegral`](@ref).
 
-```math
-\\log g = \\frac{1}{|A||B|}\\int_A\\int_B \\log|x-y|\\,dA\\,dB
-= -\\frac{1}{|A||B|}\\oint_{\\partial A}\\oint_{\\partial B}
-H(|x-y|)(n_x\\cdot n_y)\\,ds_x\\,ds_y,\\qquad
-H(r)=\\frac{r^2}{4}(\\log r-1).
-```
+# Returns
 
-Here ``|A|`` and ``|B|`` are areas in \\[m²\\], ``x,y`` are positions in \\[m\\], and
-``n_x,n_y`` are dimensionless outward unit normals. Distances inside logarithms are
-numerical values in meters. The normal of a hole's path is the region's outward normal,
-opposite to the right-hand normal of its counterclockwise path. The quadrature is split at
-interior nearest projections of endpoints and of each outer quadrature point.
-
-If disjoint disks about the centroids contain the regions, the area average follows
-
-```math
-\\log g=\\log|D|+\\operatorname{Re}\\sum_{k=1}^{K}
-\\frac{(-1)^{k+1}}{kD^k}\\sum_{j=0}^{k}\\binom{k}{j}
-\\mathbb E[\\omega^j]\\mathbb E[(-\\zeta)^{k-j}],
-\\qquad \\int_A\\zeta^j\\,dA=\\frac{1}{2i}\\oint_{\\partial A}
-\\overline{\\zeta}\\zeta^j\\,d\\zeta.
-```
-
-Here ``D`` is the separation of the centroids, and ``\\zeta,\\omega`` are positions measured
-from the centroids of `A` and `B`, all in \\[m\\]. The contour rule includes signed hole
-paths.
-
-The absolute tolerance on ``\\log g`` is ``τ=10^{-6}``.
-An error ``τ`` changes the inductance by at most
-``\\mu_0 τ/(2\\pi) = 2\\times10^{-4}`` nH/m, where ``\\mu_0`` is vacuum permeability.
-
-The calculation selects each regime by its computed remainder or quadrature error estimate.
-Half this target is allotted to the tail of the series. The moments are computed with the
-remainder by an adaptive vector rule. The normalized moment error ``δ`` satisfies
-``(2δ+δ^2)\\sum_{k=1}^K χ^k/k=τ/2``. Here ``χ`` is the dimensionless ratio of the sum of the
-disks' radii to the distance between their centroids. The series is used when its cost
-estimate does not exceed the initial nested adaptive rule's cost estimate.
-
-The error budget of each curve pair is ``τ|A||B|/N``, split equally among its pieces. For
-two straight pieces with midpoint separation ``ℓ`` and summed half-length ``S<ℓ``, the
-ellipse semiaxis is ``α=(1+ℓ/S)/2``, and ``R=α+\\sqrt{α^2-1}``. The outer curve is
-integrated by a one-dimensional Gauss rule, with the inner integral in closed form. The
-expression ``8M R^{-2n}/(1-R^{-1})`` bounds its error, where ``M`` bounds the transformed
-kernel on that ellipse.
-
-The bound is derived from ``|\\log(1+z)| ≤ -\\log(1-|z|)`` for
-``|z|<1``, which includes the complex logarithm's argument. Its order is
-the least integer that meets the piece budget.
-This rule is used when its cost does not exceed that of the initial 31-point adaptive rule.
-
-For the other pieces, the Gauss–Kronrod orders 3, 4, 5, 6, 7, and 15 are tried in that
-order. The first five are applied to the initial panels only. The first order whose summed
-estimates meet the budget of a curve pair is accepted. Order 15 is used with adaptive
-subdivision. The order is a runtime integer shared by the inner and outer rules.
-
-The relative tolerance is zero. The piece budget is split equally between the inner and
-outer integrals of the nested rule.
-
-When either curve has zero turn fraction, the inner integral is evaluated along its
-straight line between the callable endpoints.
-Its value is the difference of the primitive
-
-```math
-F(u,h)=(u^3/24+h^2u/8)\\log(u^2+h^2)-u^3/9-5h^2u/12
-+h^3\\arctan(u/h)/6,
-```
-
-where ``u`` is distance along the segment from the perpendicular foot and ``h`` is its
-distance from the outer point, both in \\[m\\]. At ``h=0`` and ``u=h=0``, the limits are
-used directly.
-
-# Notes
-
-If adaptive order 15 exceeds a curve pair's budget, the computation warns with the pair's
-error estimate and budget.
+- `rule`: Gauss nodes and weights on (0, 1), of order 32.
+- `order`: the degree of the moment series, 62, the highest whose moments the rule
+  integrates exactly on a segment.
+- `atol`: the bound on the remainder of the series, in ``\\log g``, within which the series
+  is taken, and beyond which the double contour form.
 """
-function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
-    τ = 1e-6
-    cfg = (order = 15, rtol = 0.0)
-    T = promote_type(TA, TB)
-    N = typeof(nominal(zero(T)))
-    mass = area(A) * area(B)
-    counts = map((A, B)) do contour
-        length(contour.outer) + sum(length, contour.holes; init = 0)
-    end
-    count = prod(counts)
-    curved = map((A, B)) do contour
-        n = 0
-        for path in (contour.outer, contour.holes...), curve in path
+defaults(::Type{LogEnergyIntegral}) = (rule = RULE, order = 62, atol = 1e-11)
 
-            n += iszero(nominal(turn(curve).fraction)) ? 0 : 1
+"""
+    integrate(f, curve, t₀, section)
+
+Return ``\\int_0^1 f(c(t), c'(t))\\,dt`` along `curve` by the rule of `section`, on each side
+of the parameter `t₀`, graded toward it by ``t = t_0 ± L v^3``. A side is empty where `t₀` is
+an end. On an arc each node is one rotation of the point at `t₀` about the center, and the
+tangent is the radius turned by a right angle.
+"""
+function integrate(f, c::Curve, t₀::Real, section)
+    v, w = section.rule
+    return sum(abs(L) * 3v[k]^2 * w[k] *
+               f(c(t₀ + L * v[k]^3), derivative(c, t₀ + L * v[k]^3))
+    for L in (-t₀, 1 - t₀) if !iszero(L) for k in eachindex(v))
+end
+
+function integrate(f, c::Arc, t₀::Real, section)
+    v, w = section.rule
+    o = complex(c.at.x, c.at.y)
+    ρ₀ = c(t₀) - o
+    return sum(abs(L) * 3v[k]^2 * w[k] *
+               (ρ = ρ₀ * cis(L * v[k]^3 * c.span); f(o + ρ, im * c.span * ρ))
+    for L in (-t₀, 1 - t₀) if !iszero(L) for k in eachindex(v))
+end
+
+"""
+    integrate(f, a, b, section)
+
+Return ``\\int_0^1 f(a(t), a'(t))\\,dt`` along the curve `a` by the rule of `section`, on the
+parts of `a` between its ends and its points nearest the ends of the curve `b`, graded to
+both ends of each part by ``t = v^2(3 - 2v)``.
+"""
+function integrate(f, a::Curve, b::Curve, section)
+    v, w = section.rule
+    n = map(nominal, a)
+    p,
+    q = minmax(nominal(apsides(n, nominal(b(0))).near), nominal(apsides(n, nominal(b(1))).near))
+    return sum((hi - lo) * 6v[k] * (1 - v[k]) * w[k] *
+               (t = lo + (hi - lo) * v[k]^2 * (3 - 2v[k]); f(a(t), derivative(a, t)))
+    for (lo, hi) in ((0.0, p), (p, q), (q, 1.0)) if hi > lo for k in eachindex(v))
+end
+
+"""
+    integrate(integral::LogEnergyIntegral, Val(:gauss), section, buffers)
+
+Return the term of two curves ``∮_a∮_b H(|x-y|)\\,dx⋅dy`` with ``H(r)=r^2(\\log r-1)/4``, which
+vanishes with its gradient where ``x`` meets ``y``. The outer integral is along `a`. Along a
+segment the inner integral is the difference of the primitive
+
+```math
+F(u,h)=(u^3/24+h^2u/8)\\log(u^2+h^2)-u^3/9-5h^2u/12+h^3\\arctan(u/h)/6,
+```
+
+where ``u`` is the distance along the segment from the foot of the outer point and ``h`` its
+distance from the segment \\[m\\]. The last terms of the two ends are together ``h^3`` times
+the angle that the segment subtends at the outer point, over 6, and zero where the outer
+point is an end of the segment. Along a round curve the inner integral is the rule graded
+toward the point nearest the outer point. The term is symmetric, and a segment is taken
+inner.
+"""
+function integrate(I::LogEnergyIntegral{<:Curve, <:Segment}, ::Val{:gauss}, section, buffers)
+    a, b = I.A, I.B
+    L = abs(b.q - b.p)
+    e = (b.q - b.p) / L
+    return integrate(a, b, section) do x, τ
+        s, h = reim(conj(e) * (b.p - x))
+        function G(z)
+            (r² = z^2 + h^2;
+                iszero(nominal(r²)) ? zero(r²) :
+                (z^3 / 24 + h^2 * z / 8) * log(r²) - z^3 / 9 - 5h^2 * z / 12)
         end
-        n
+        (G(s + L) - G(s) +
+         (nominal(x) in (nominal(b.p), nominal(b.q)) ? zero(h) :
+          h^3 * angle((b.p - x) * conj(b.q - x)) / 6)) * real(conj(e) * τ)
     end
-    nearcost = 31 * (count - prod(curved)) + 31^2 * prod(curved)
-    centers = (centroid(A), centroid(B))
-    displacement = complex((centers[2] .- centers[1])...)
-    radii = map((A, B), centers) do contour, center
-        point = nominal.(center)
-        reach = zero(first(point))
-        for path in (contour.outer, contour.holes...), curve in path
+end
 
-            outline = map(nominal, curve)
-            reach = max(reach, hypot((outline(apsides(outline, point).far) .- point)...))
-        end
-        reach
+function integrate(I::LogEnergyIntegral{<:Segment, <:Round}, method::Val{:gauss}, section,
+        buffers)
+    return integrate(LogEnergyIntegral(I.B, I.A), method, section, buffers)
+end
+
+function integrate(I::LogEnergyIntegral{<:Curve, <:Round}, ::Val{:gauss}, section, buffers)
+    a, b = I.A, I.B
+    n = map(nominal, b)
+    # Of two curves of one type, the inner rule runs the reduction of the outer one again,
+    # and Julia's limit on recursion leaves its type unknown, so the type is stated.
+    return integrate(a, b, section) do x, τ
+        integrate(b, apsides(n, nominal(x)).near, section) do y,
+        dy
+            r² = abs2(y - x)
+            iszero(nominal(r²)) ? zero(r²) :
+            r² * (log(r²) / 2 - 1) / 4 *
+            real(conj(dy) * τ)
+        end::promote_type(eltype(a), eltype(b))
     end
-    separation = abs(nominal(displacement))
-    χ = sum(radii) / separation
-    order = 1
-    if χ < 1
-        while χ^(order + 1) / ((order + 1) * (1 - χ)) > τ / 2 &&
-            31 * sum(counts) + order * (order + 1) / 2 <= nearcost
-            order += 1
-        end
-    end
-    if χ < 1 && χ^(order + 1) / ((order + 1) * (1 - χ)) <= τ / 2 &&
-       31 * sum(counts) + order * (order + 1) / 2 <= nearcost
-        degree = order
-        harmonic = sum(χ^k / k for k in 1:degree)
-        target = (τ / (2 * harmonic)) / (sqrt(1 + τ / (2 * harmonic)) + 1)
-        moments = map((A, B), centers, radii, counts) do contour, center, radius, terms
-            local values, value
-            values = zeros(Complex{T}, degree + 1)
-            for (index, path) in enumerate((contour.outer, contour.holes...)), curve in path
+end
 
-                local orientation = index == 1 ? 1 : -1
-                # Julia infers no call of `quadgk` read from a `Ref{Any}`, so it compiles
-                # `gmd` without the code of QuadGK for the nested integrands. It compiles
-                # `quadgk` for each integrand at its first call, and direct calls make the
-                # first `make_blueprint` of these cables take minutes. On Julia 1.12.7,
-                # x86_64 Linux, three fresh processes per variant gave these medians.
-                # coaxial_rectangular_strands: first call 267.355 → 11.697 s, warm 158.587 → 160.619 ms.
-                # milliken_solid_segments: first call 278.112 → 7.479 s, warm 36.103 → 36.212 ms.
-                # Each warm sample is the minimum of ten calls.
-                value,
-                _ = Ref{Any}(QuadGK.quadgk!)[](
-                    (powers,
-                        u) -> begin
-                        point = complex((curve(u) .- center)...)
-                        tangent = complex(derivative(curve, u)...)
-                        term = orientation * conj(point) * tangent / (2im)
-                        scaled = point / radius
-                        for k in 0:degree
-                            powers[k + 1] = term
-                            term *= scaled
-                        end
-                        powers
-                    end, zeros(Complex{T}, degree + 1), 0.0,
-                    1.0; order = cfg.order, rtol = cfg.rtol,
-                    atol = target * abs(nominal(area(contour))) / terms,
-                    norm = x -> maximum(y -> abs(nominal(y)), x))::Tuple{
-                    Vector{Complex{T}}, N}
-                values .+= value
-            end
-            values ./ area(contour) .* (radius / displacement) .^ (0:degree)
-        end
-        logarithm = log(abs(displacement))
-        for k in 1:order
-            value = zero(Complex{T})
-            coefficient = 1.0
-            for j in 0:k
-                value += coefficient * moments[2][j + 1] * moments[1][k - j + 1] *
-                         (isodd(k - j) ? -1 : 1)
-                coefficient *= (k - j) / (j + 1)
-            end
-            logarithm += (isodd(k) ? 1 : -1) * real(value) / k
-        end
-        return exp(logarithm)
-    end
-    allocated = (QuadGK.alloc_segbuf(Float64, T, N; size = 1000),
-        QuadGK.alloc_segbuf(Float64, T, N; size = 1000))
-    atol = τ * abs(nominal(mass)) / count
-    total = zero(T)
-    for (i, path) in enumerate((A.outer, A.holes...)),
-        (j, other) in enumerate((B.outer, B.holes...))
+"""
+    initialize_buffers(LogEnergyIntegral, contour, section)
 
-        orientation = (i == 1 ? 1 : -1) * (j == 1 ? 1 : -1)
-        for firstcurve in path, secondcurve in other
+Return what the integral reads of the region that `contour` bounds, for all its pairs: its
+curves cut in pieces on which the normal turns by at most an eighth of a revolution, its area
+`A`, its centroid `o`, the radius `R` about `o` that holds it, and its moments
+``m_j = \\mathbb E[((z-o)/R)^j]`` for ``j`` up to the order of `section`, by Green,
 
-            let (outercurve,
-                    innercurve) = iszero(nominal(turn(firstcurve).fraction)) &&
-                                  nominal(turn(secondcurve).fraction) > 0 ?
-                                  (secondcurve, firstcurve) : (firstcurve, secondcurve)
-                outernominal,
-                innernominal = map(nominal, outercurve), map(nominal, innercurve)
-                ss,
-                tt = map(((outernominal, innernominal),
-                    (innernominal, outernominal))) do (curve, othercurve)
-                    ts = [0.0, 1.0]
-                    for pt in (othercurve(0), othercurve(1))
-                        v = apsides(curve, pt).near
-                        0 < v < 1 && push!(ts, v)
-                    end
-                    sort!(unique!(ts))
-                end
-                subtotal = zero(T)
-                pairerror = 0.0
-                for (nearorder, maxevals) in
-                    ((3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (15, 10^7))
-                    subtotal = zero(T)
-                    pairerror = 0.0
-                    for (u0, u1) in zip(ss[1:(end - 1)], ss[2:end]),
-                        (v0, v1) in zip(tt[1:(end - 1)], tt[2:end])
+```math
+\\int (z-o)^j\\,dA = \\frac{1}{2i}\\oint \\overline{(z-o)}\\,(z-o)^j\\,dz.
+```
 
-                        p0, p1,
-                        pm = outernominal(u0), outernominal(u1), outernominal((u0 + u1) / 2)
-                        q0, q1,
-                        qm = innernominal(v0), innernominal(v1), innernominal((v0 + v1) / 2)
-                        budget = atol / ((length(ss) - 1) * (length(tt) - 1))
-                        ℓ = hypot((pm .- qm)...)
-                        halfsum = (hypot((p1 .- p0)...) + hypot((q1 .- q0)...)) / 2
-                        bound = Inf
-                        n = 1
-                        if iszero(nominal(turn(outernominal).fraction)) &&
-                           iszero(nominal(turn(innernominal).fraction)) &&
-                           ℓ > halfsum
-                            semiaxis = (1 + ℓ / halfsum) / 2
-                            ellipse = semiaxis + sqrt(semiaxis^2 - 1)
-                            radius = halfsum * semiaxis
-                            magnitude = (ℓ + radius)^2 / 4 *
-                                        (abs(log(ℓ)) -
-                                         log1p(-radius / ℓ) +
-                                         1) *
-                                        hypot((p1 .- p0)...) * hypot((q1 .- q0)...)
-                            needed = 8 * magnitude <= budget * (1 - inv(ellipse)) ? 1.0 :
-                                     log(8 * magnitude / (budget * (1 - inv(ellipse)))) /
-                                     (2 * log(ellipse))
-                            if needed <= 31
-                                n = max(1, ceil(Int, needed))
-                                bound = 8 * magnitude * ellipse^(-2n) / (1 - inv(ellipse))
-                            end
-                        end
-                        far = bound <= budget
-                        nodes, weights = if far
-                            abscissas, coefficients = QuadGK.gauss(n)
-                            ((abscissas .+ 1) ./ 2, coefficients ./ 2)
-                        else
-                            (Float64[], Float64[])
-                        end
-                        if iszero(nominal(turn(innercurve).fraction))
-                            integral = (far ? map : Ref{Any}(quadgk)[])(
-                                u -> begin
-                                    x = outercurve(u)
-                                    tangent = derivative(outercurve, u)
-                                    endpoints = innercurve(1) .- innercurve(0)
-                                    innerlength = hypot(endpoints...)
-                                    ex, ey = endpoints ./ innerlength
-                                    start = innercurve(0) .+ v0 .* endpoints .- x
-                                    h = abs(start[1] * ey - start[2] * ex)
-                                    along0 = start[1] * ex + start[2] * ey
-                                    along1 = along0 + (v1 - v0) * innerlength
-                                    values = map((along0, along1)) do z
-                                        r2 = z^2 + h^2
-                                        if iszero(nominal(r2))
-                                            zero(r2 * z)
-                                        elseif iszero(nominal(h))
-                                            z^3 * (log(r2) / 24 - 1 / 9)
-                                        else
-                                            (z^3 / 24 + h^2 * z / 8) * log(r2) -
-                                            z^3 / 9 -
-                                            5h^2 * z / 12 + h^3 / 6 * atan(z / h)
-                                        end
-                                    end
-                                    (values[2] - values[1]) * dot(tangent, (ex, ey))
-                                end,
-                                (far ? (u0 .+ (u1 - u0) .* nodes,) : (u0, u1))...;
-                                (far ? (;) :
-                                 (order = nearorder,
-                                    maxevals = maxevals,
-                                    rtol = cfg.rtol, atol = budget,
-                                    segbuf = allocated[2], norm = abs ∘ nominal))...)
-                            if far
-                                subtotal += (u1 - u0) * dot(weights, integral::Vector{T})
-                                gapestimate = bound
-                            else
-                                value, gap = integral::Tuple{T, N}
-                                subtotal += value
-                                gapestimate = gap
-                            end
-                        else
-                            innererror = [0.0]
-                            value,
-                            gap = Ref{Any}(quadgk)[](
-                                u -> begin
-                                    vnear = apsides(innernominal, outernominal(u)).near
-                                    ends = v0 < vnear < v1 ? (v0, vnear, v1) : (v0, v1)
-                                    innervalue,
-                                    innergap = Ref{Any}(quadgk)[](
-                                        v -> begin
-                                            x, y = outercurve(u), innercurve(v)
-                                            r2 = (x[1] - y[1])^2 + (x[2] - y[2])^2
-                                            H = iszero(nominal(r2)) ? zero(r2) :
-                                                r2 * (log(r2) / 2 - 1) / 4
-                                            H *
-                                            dot(derivative(outercurve, u), derivative(innercurve, v))
-                                        end,
-                                        ends...;
-                                        order = nearorder,
-                                        maxevals = maxevals,
-                                        rtol = cfg.rtol,
-                                        atol = budget / (2 * (u1 - u0)), segbuf = allocated[1],
-                                        norm = abs ∘ nominal)::Tuple{T, N}
-                                    innererror[1] = max(innererror[1], innergap)
-                                    innervalue
-                                end,
-                                u0,
-                                u1;
-                                order = nearorder,
-                                maxevals = maxevals,
-                                rtol = cfg.rtol,
-                                atol = budget / 2, segbuf = allocated[2],
-                                norm = abs ∘ nominal)::Tuple{T, N}
-                            subtotal += value
-                            gapestimate = gap + (u1 - u0) * innererror[1]
-                        end
-                        pairerror += gapestimate
-                    end
-                    if pairerror <= atol
-                        break
-                    end
-                end
-                if pairerror > atol
-                    @warn "QuadGK error estimate exceeds the curve pair budget" estimate=pairerror budget=atol
-                end
-                total += orientation * subtotal
-            end
+Those of degree 0 and 1 are 1 and 0. A curve is cut in equal parts of its parameter, and a
+part on which the normal turns by more is halved: the normal of an elliptic arc turns fastest
+at the ends of its major axis, where the unit normal of its offset has branch points in the
+parameter.
+"""
+function initialize_buffers(::Type{LogEnergyIntegral}, C::Contour{T}, section) where {T}
+    pieces = Curve{T}[]
+    for path in C.paths, c in path
+
+        n = max(1, ceil(Int, 8nominal(turn(c))))
+        parts = [c((k - 1) / n, k / n) for k in n:-1:1]
+        while !isempty(parts)
+            q = pop!(parts)
+            nominal(turn(q)) <= 1 / 8 ? push!(pieces, q) :
+            push!(parts, q(1 / 2, 1), q(0, 1 / 2))
         end
     end
-    return exp(-total / mass)
+    A, o = area(C), centroid(C)
+    R = maximum(q -> far(map(nominal, q), nominal(o)), pieces)
+    v, w = section.rule
+    m = zeros(Complex{T}, section.order + 1)
+    for q in pieces, k in eachindex(v)
+
+        z = (q(v[k]) - o) / R
+        f = w[k] * R * conj(z) * z^2 * derivative(q, v[k]) / 2im
+        for j in 3:lastindex(m)
+            m[j] += f
+            f *= z
+        end
+    end
+    m ./= A
+    m[1], m[2] = 1, 0
+    return (; C, pieces, A, o, R, m)
+end
+
+"""
+    integrate(integral::LogEnergyIntegral, section, buffers)
+
+Return the integral of two contours by the moment series where its remainder, below
+``χ^{K+1}/((K+1)(1-χ))`` for ``χ=(R_A+R_B)/|D|`` and the order ``K``, meets the `atol` of
+`section`, and by the double contour form otherwise. ``D`` is the separation of the
+centroids \\[m\\].
+"""
+function integrate(I::LogEnergyIntegral{<:Contour, <:Contour}, section, (a, b))
+    χ = (a.R + b.R) / abs(nominal(b.o - a.o))
+    K = section.order
+    series = χ < 1 && χ^(K + 1) <= section.atol * (K + 1) * (1 - χ)
+    return integrate(I, series ? Val(:series) : Val(:gauss), section, (a, b))
+end
+
+# The double contour form is the sum of the terms of every two pieces. A contour with itself
+# takes each two pieces once, the term of two curves being symmetric in them.
+function integrate(
+        I::LogEnergyIntegral{<:Contour, <:Contour}, method::Val{:gauss}, section,
+        (a, b))
+    s = zero(promote_type(eltype(I.A), eltype(I.B)))
+    same = a === b
+    for i in eachindex(a.pieces), j in (same ? i : 1):lastindex(b.pieces)
+
+        v = integrate(LogEnergyIntegral(a.pieces[i], b.pieces[j]), method, section,
+            nothing)::typeof(s)
+        s += same && j > i ? 2v : v
+    end
+    return s / (a.A * b.A)
+end
+
+"""
+    integrate(integral::LogEnergyIntegral, Val(:series), section, buffers)
+
+Return the integral of two contours whose discs lie apart by their moments,
+
+```math
+I = -\\log|D| + \\operatorname{Re}\\sum_{k=2}^{K}\\frac{(-1)^k}{k}
+\\sum_{j=0}^{k}\\binom{k}{j}\\mathbb E[ω^j]\\,\\mathbb E[(-ζ)^{k-j}],
+```
+
+with ``ζ=(x-o_A)/D`` and ``ω=(y-o_B)/D``, ``\\mathbb E[(-ζ)^j]=(-R_A/D)^j m_{A,j}`` and
+``\\mathbb E[ω^j]=(R_B/D)^j m_{B,j}``.
+"""
+function integrate(I::LogEnergyIntegral{<:Contour, <:Contour}, ::Val{:series}, section,
+        (a, b))
+    K = section.order
+    D = b.o - a.o
+    p = (-a.R / D) .^ (0:K) .* a.m
+    q = (b.R / D) .^ (0:K) .* b.m
+    s = zero(real(eltype(p)))
+    for k in 2:K
+        c, u = 1.0, zero(eltype(p))
+        for j in 0:k
+            u += c * q[j + 1] * p[k - j + 1]
+            c *= (k - j) / (j + 1)
+        end
+        s += (-1)^k / k * real(u)
+    end
+    return s - log(abs(D))
+end
+
+"""
+    gmd(A, B)
+
+Return the geometric mean distance of the regions `A` and `B` in \\[m\\], each a
+[`Contour`](@ref) or a shape of the data model: ``\\log g = -I`` with ``I`` their
+[`LogEnergyIntegral`](@ref). For a region paired with itself, the result is its geometric mean
+radius, and the region is prepared once. Each region lies on the left of the curves of its
+contour, so that the orientation of the curves of a hole gives its sign.
+"""
+function gmd(A, B)
+    section = defaults(LogEnergyIntegral)
+    a = initialize_buffers(LogEnergyIntegral, A, section)
+    b = A === B ? a : initialize_buffers(LogEnergyIntegral, B, section)
+    return exp(-integrate(LogEnergyIntegral(A, B), section, (a, b)))
 end

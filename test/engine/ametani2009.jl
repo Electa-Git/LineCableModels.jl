@@ -4,8 +4,8 @@
     formulation = CoaxialFormulation(earth_impedance = (
         air = :gary1976, earth = :saad1996, mixed = :ametani2009))
     reference = Dict(REFERENCES)["mixed_bare_wires"]
-    input = Engine.CoaxialInput(reference, formulation.options)
-    n = length(input.radius)
+    (; cables) = coaxial_input(reference)
+    n = length(cables)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(
         @__DIR__, "..", "references", "mixed_bare_wires", "ametani2009.csv"))
@@ -25,7 +25,7 @@
     for placements in ([Placement(0.0, 5.0), Placement(1.0, -0.5)],
         [Placement(1.0, -0.5), Placement(0.0, 5.0)])
         system = build(CableSystem, [design, design], placements;
-            connections = [[:core => 1], [:core => 2]], id = "uneven", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "uneven")
         problem = LineParametersProblem(system, reference.earth;
             frequencies = [50.0, 1.0e4, 1.0e6])
         result = compute(problem, formulation; trace = true)
@@ -46,12 +46,13 @@
         end
     end
 
-    @test_throws "treats no pair of a receiver in the air and a source in the air" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the air" compute(
         reference, CoaxialFormulation(earth_impedance = :ametani2009))
-    @test_throws "treats no pair of a receiver in the earth and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the earth and a source in the earth" compute(
         Dict(REFERENCES)["two_bare_wires"], CoaxialFormulation(earth_impedance = :ametani2009))
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :ametani2009)
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :ametani2009 holds for mu_r_earth in 1.0 .. 1.0; " *

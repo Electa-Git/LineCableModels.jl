@@ -7,26 +7,26 @@ using SpecialFunctions: besseli, besselk
 # the centers and the outer radii of the cables. A wire of the outer radius of a reference cable
 # stands for that cable.
 #
-# `solve!` writes the option Γ of each frequency into the cell `Γx`, and the transverse
-# wavenumbers into `earth.κ`. Here the test writes them.
+# The computation passes the option Γ of each frequency and the transverse wavenumbers in the
+# sample. Here the test builds the sample.
 #
-# The voltage terms of a receiver in the air come from the formula that refers every voltage to
-# infinite depth. Two of them, of the buried source at 1 kHz and 10 MHz, come from the Sommerfeld
-# integral on the path that its coefficients lay. They differ from the earlier targets by 2.5e-12
-# and 5.5e-11.
+# The voltage terms of a target conductor in the air come from the formula that refers every
+# voltage to infinite depth. Two of them, of the buried source at 1 kHz and 10 MHz, come
+# from the Sommerfeld integral on the path that its coefficients lay. They differ from the
+# earlier targets by 2.5e-12 and 5.5e-11.
 @testset "Engine martins2026 earth return" begin
     Engine = LineCableModels.Engine
     EarthReturn = Engine.EarthReturn
     formula = EarthReturn.Formula(Val(:martins2026))
-    law = LineCableModels.Engine.EarthProperties.Formula(Val(:constant))
-    reductions = LineCableModels.FormulationOptions(CoaxialFormulation)
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+    relation = LineCableModels.Engine.EarthProperties.Formula(Val(:constant))
+    model = LineCableModels.Engine.EquivalentEarth.Formula(Val(:bottommost))
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
     # Each case gives the outer radius of each cable in m, the placements and the earth. A row
-    # gives the frequency index, the receiver, the source, Zg in Ω/m and Pg in m/F.
+    # gives the frequency index, the target conductor, the source, Zg in Ω/m and Pg in m/F.
     cases = [
         (name = "two buried bare wires", radii = [0.0425, 0.0425],
             placements = [Placement(0.0, -1.0), Placement(1.0, -1.0)],
-            earth = homogeneous(rho = 0.1),
+            earth = homogeneous(electric = (; rho = 0.1)),
             targets = [
                 (1, 1, 1, complex(9.902483492522495e-8, 1.2121689433473995e-6),
                     complex(0.015707450050231154, 0.14446167928422662)),
@@ -54,7 +54,7 @@ using SpecialFunctions: besseli, besselk
                     complex(361696.7481463518, 530627.5641232601))]),
         (name = "two buried insulated wires", radii = [0.0435, 0.0435],
             placements = [Placement(0.0, -1.0), Placement(1.0, -1.0)],
-            earth = homogeneous(rho = 0.1),
+            earth = homogeneous(electric = (; rho = 0.1)),
             targets = [
                 (1, 1, 1, complex(9.9024829222127e-8, 1.2092464009386368e-6),
                     complex(0.015707449332148307, 0.14422911081841014)),
@@ -82,7 +82,7 @@ using SpecialFunctions: besseli, besselk
                     complex(356703.4586915006, 520183.3954029397))]),
         (name = "a buried coaxial cable", radii = [0.0325],
             placements = [Placement(0.0, -1.0)],
-            earth = homogeneous(rho = 100, eps_r = 10),
+            earth = homogeneous(electric = (; rho = 100, eps_r = 10)),
             targets = [
                 (1, 1, 1, complex(9.87065668768951e-8, 1.6802290247203666e-6),
                     complex(15.707963959526298, 216.22180652843457)),
@@ -92,7 +92,7 @@ using SpecialFunctions: besseli, besselk
                     complex(2.392128627368856e9, 2.0597539685276818e9))]),
         (name = "an overhead and a buried bare wire", radii = [0.0425, 0.0425],
             placements = [Placement(0.0, 10.0), Placement(1.0, -1.0)],
-            earth = homogeneous(rho = 0.1),
+            earth = homogeneous(electric = (; rho = 0.1)),
             targets = [
                 (1, 1, 1, complex(9.557819741603223e-8, 1.2157922654135523e-6),
                     complex(1.106184904494483e11, 0.05421527595260301)),
@@ -121,33 +121,26 @@ using SpecialFunctions: besseli, besselk
     ]
     @testset "the earth-return matrices of $(case.name)" for case in cases
         designs = [build(CableDesign, "wire",
-                       Terminal(:core, Region(:core_metal, Circular(r), copper)))
+                       Terminal(:core, Solid(:core_metal, Circular(r), copper)))
                    for r in case.radii]
         system = build(CableSystem, designs, case.placements;
-            connections = [[:core => i] for i in eachindex(designs)], id = "martins2026",
-            line_length = 1.0)
+            connections = [[:core => i] for i in eachindex(designs)], id = "martins2026")
         problem = LineParametersProblem(system, case.earth; frequencies = [
             0.1, 1.0e3, 1.0e7])
         @test Engine.validate(problem, formula) === problem
-        input = Engine.CoaxialInput(problem, reductions)
-        buffers = Engine.initialize_buffers(formula, input,
-            (Γx = Ref(zero(ComplexF64)),
-                earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
-                    κ = zeros(ComplexF64, 2))))
+        (; cables) = coaxial_input(problem)
+        buffers = Engine.initialize_buffers(formula, cables, (;))
         Zg = zeros(ComplexF64, length(case.radii), length(case.radii))
         Pg = zeros(ComplexF64, length(case.radii), length(case.radii))
         for (k, f) in enumerate(problem.frequencies)
-            media = map(layer -> law(layer, f), problem.earth.layers)
-            buffers.earth.ŷ .= map(
-                medium -> Engine.admittivity(medium, im * (2 * π * f)), media)
-            buffers.earth.ẑ .= map(
-                medium -> im * (2 * π * f) * (Engine.μ₀ * medium.mu_r), media)
-            buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
-            Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f))
+            media = model(problem.earth, relation, f)
+            sample = (; f, media, Γ = zero(ComplexF64),
+                κ = map(medium -> sqrt(medium.γ²), media))
+            Engine.evaluate!(formula, buffers, cables, sample, im * (2 * π * f))
             Engine.impedance!(
-                CoaxialFormulation(), Zg, buffers, input, media, im * (2 * π * f))
+                CoaxialFormulation(), Zg, buffers, cables, sample, im * (2 * π * f))
             Engine.potential!(
-                CoaxialFormulation(), Pg, buffers, input, media, im * (2 * π * f))
+                CoaxialFormulation(), Pg, buffers, cables, sample, im * (2 * π * f))
             for (index, i, j, z, p) in case.targets
                 index == k || continue
                 @test isapprox(Zg[i, j], z; rtol = 1e-12)
@@ -175,33 +168,34 @@ using SpecialFunctions: besseli, besselk
     zero_gamma = zeros(ComplexF64, length(frequencies))
     stages = [
         ("two_bare_wires", "stages.csv", 0.0425,
-            [Placement(0.0, -1.0), Placement(1.0, -1.0)], homogeneous(rho = 0.1), zero_gamma),
+            [Placement(0.0, -1.0), Placement(1.0, -1.0)],
+            homogeneous(electric = (; rho = 0.1)), zero_gamma),
         ("two_insulated_wires", "stages.csv", 0.0435,
-            [Placement(0.0, -1.0), Placement(1.0, -1.0)], homogeneous(rho = 0.1), zero_gamma),
+            [Placement(0.0, -1.0), Placement(1.0, -1.0)],
+            homogeneous(electric = (; rho = 0.1)), zero_gamma),
         ("coaxial_circular_strands", "stages.csv", 0.0325, [Placement(0.0, -1.0)],
-            homogeneous(rho = 100, eps_r = 10), zero_gamma),
+            homogeneous(electric = (; rho = 100, eps_r = 10)), zero_gamma),
         ("overhead_bare_wires", "stages.csv", 0.0425,
-            [Placement(0.0, 1.0), Placement(1.0, 1.0)], homogeneous(rho = 0.1), zero_gamma),
+            [Placement(0.0, 1.0), Placement(1.0, 1.0)],
+            homogeneous(electric = (; rho = 0.1)), zero_gamma),
         ("mixed_bare_wires", "stages.csv", 0.0425,
-            [Placement(0.0, 1.0), Placement(1.0, -1.0)], homogeneous(rho = 0.1), zero_gamma),
+            [Placement(0.0, 1.0), Placement(1.0, -1.0)],
+            homogeneous(electric = (; rho = 0.1)), zero_gamma),
         ("two_insulated_wires", "stages-gamma.csv", 0.0435,
-            [Placement(0.0, -1.0), Placement(1.0, -1.0)], homogeneous(rho = 0.1),
+            [Placement(0.0, -1.0), Placement(1.0, -1.0)],
+            homogeneous(electric = (; rho = 0.1)),
             [im * 1.01 * 2π * f / 299792458 for f in frequencies])]
     @testset "the earth-return matrices of $case, $file" for (
         case, file, radius, placements, earth, gamma) in stages
 
         designs = [build(CableDesign, "wire",
-                       Terminal(:core, Region(:core_metal, Circular(radius), copper)))
+                       Terminal(:core, Solid(:core_metal, Circular(radius), copper)))
                    for _ in placements]
         system = build(CableSystem, designs, placements;
-            connections = [[:core => i] for i in eachindex(designs)], id = case,
-            line_length = 1.0)
+            connections = [[:core => i] for i in eachindex(designs)], id = case)
         problem = LineParametersProblem(system, earth; frequencies)
-        input = Engine.CoaxialInput(problem, reductions)
-        buffers = Engine.initialize_buffers(formula, input,
-            (Γx = Ref(zero(ComplexF64)),
-                earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
-                    κ = zeros(ComplexF64, 2))))
+        (; cables) = coaxial_input(problem)
+        buffers = Engine.initialize_buffers(formula, cables, (;))
         c = length(placements)
         targets = Dict(matrix => zeros(ComplexF64, c, c, length(frequencies))
         for matrix in ("Zg", "Pg"))
@@ -216,18 +210,14 @@ using SpecialFunctions: besseli, besselk
         Zg = zeros(ComplexF64, c, c)
         Pg = zeros(ComplexF64, c, c)
         for (k, f) in enumerate(frequencies)
-            media = map(layer -> law(layer, f), problem.earth.layers)
-            buffers.Γx[] = gamma[k]
-            buffers.earth.ŷ .= map(
-                medium -> Engine.admittivity(medium, im * (2 * π * f)), media)
-            buffers.earth.ẑ .= map(
-                medium -> im * (2 * π * f) * (Engine.μ₀ * medium.mu_r), media)
-            buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
-            Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f))
+            media = model(problem.earth, relation, f)
+            Γ = gamma[k]
+            sample = (; f, media, Γ, κ = map(medium -> sqrt(medium.γ² - Γ^2), media))
+            Engine.evaluate!(formula, buffers, cables, sample, im * (2 * π * f))
             Engine.impedance!(
-                CoaxialFormulation(), Zg, buffers, input, media, im * (2 * π * f))
+                CoaxialFormulation(), Zg, buffers, cables, sample, im * (2 * π * f))
             Engine.potential!(
-                CoaxialFormulation(), Pg, buffers, input, media, im * (2 * π * f))
+                CoaxialFormulation(), Pg, buffers, cables, sample, im * (2 * π * f))
             for (matrix, target) in
                 ((Zg, targets["Zg"][:, :, k]), (Pg, targets["Pg"][:, :, k]))
                 @test maximum(abs, matrix - target) <= 1e-9 * maximum(abs, diag(target))
@@ -242,11 +232,11 @@ using SpecialFunctions: besseli, besselk
 
     # A cable that touches the interface leaves its circumference in two media.
     wire = build(CableDesign, "wire",
-        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+        Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
     touching = LineParametersProblem(
         build(CableSystem, [wire], [Placement(0.0, -0.0425)]; connections = [[:core => 1]],
-            id = "touching", line_length = 1.0),
-        homogeneous(rho = 0.1); frequencies = [1.0e3])
+            id = "touching"),
+        homogeneous(electric = (; rho = 0.1)); frequencies = [1.0e3])
     @test_throws DomainError Engine.validate(touching, formula)
     @test_logs (@test_throws "needs the cable 1 of touching in one medium" compute(
         touching,
@@ -254,25 +244,20 @@ using SpecialFunctions: besseli, besselk
             earth_admittance = :ideal)))
     buried = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(0.085, -1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "pair", line_length = 1.0),
-        homogeneous(rho = 0.1); frequencies = [1.0e3, 1.0e4, 1.0e5])
+            connections = [[:core => 1], [:core => 2]], id = "pair"),
+        homogeneous(electric = (; rho = 0.1)); frequencies = [1.0e3, 1.0e4, 1.0e5])
     # The formula computes cables in contact, with no guard between them. After the first call,
     # the preparation does not allocate: its LU decomposition writes into the block's pivots.
     contact = LineCableModels.Engine.EarthReturn.Formula(Val(:martins2026))
-    input = LineCableModels.Engine.CoaxialInput(buried, reductions)
-    buffers = LineCableModels.initialize_buffers(contact, input,
-        (Γx = Ref(zero(ComplexF64)),
-            earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
-                κ = zeros(ComplexF64, 2))))
-    media = map(layer -> law(layer, 1.0e3), buried.earth.layers)
+    (; cables) = coaxial_input(buried)
+    buffers = LineCableModels.initialize_buffers(contact, cables, (;))
+    media = model(buried.earth, relation, 1.0e3)
     s = im * (2 * π * 1.0e3)
-    buffers.earth.ŷ .= map(medium -> Engine.admittivity(medium, s), media)
-    buffers.earth.ẑ .= map(medium -> s * (Engine.μ₀ * medium.mu_r), media)
-    buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
-    LineCableModels.to_buffer!(contact, buffers, input, media, s)
+    sample = (; f = 1.0e3, media, Γ = zero(s), κ = map(medium -> sqrt(medium.γ²), media))
+    LineCableModels.evaluate!(contact, buffers, cables, sample, s)
     @test all(isfinite, buffers.martins2026.Zg) && all(isfinite, buffers.martins2026.Pg)
     # The arguments pass through an anonymous function, where their types are concrete.
     @test only(map(
-        (f, b, c, m, z) -> @allocated(LineCableModels.to_buffer!(f, b, c, m, z)),
-        (contact,), (buffers,), (input,), (media,), (s,))) == 0
+        (f, b, c, x, z) -> @allocated(LineCableModels.evaluate!(f, b, c, x, z)),
+        (contact,), (buffers,), (cables,), (sample,), (s,))) == 0
 end

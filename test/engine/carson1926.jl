@@ -35,8 +35,9 @@ end
     μ₀ = 4π * 1e-7
     formulation = CoaxialFormulation(earth_impedance = :carson1926)
     reference = Dict(REFERENCES)["overhead_bare_wires"]
-    input = Engine.CoaxialInput(reference, formulation.options)
-    n = length(input.radius)
+    input = coaxial_input(reference)
+    (; cables) = input
+    n = length(cables)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(
         @__DIR__, "..", "references", "overhead_bare_wires", "carson1926.csv"))
@@ -91,14 +92,15 @@ end
         @test maximum(abs, Zg - expected) / maximum(abs, diag(expected)) <= 1.0e-8
     end
 
-    @test_throws "treats no pair of a receiver in the earth and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the earth and a source in the earth" compute(
         Dict(REFERENCES)["two_bare_wires"], formulation)
-    @test_throws "treats no pair of a receiver in the air and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the earth" compute(
         Dict(REFERENCES)["mixed_bare_wires"],
         CoaxialFormulation(earth_impedance =
         (air = :carson1926, earth = :saad1996, mixed = :carson1926)))
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :carson1926)
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :carson1926 holds for mu_r_earth in 1.0 .. 1.0; " *
@@ -108,21 +110,23 @@ end
         earth_impedance = :carson1926 => (Γ = 1e-3im,), earth_admittance = :ideal)
     @test_throws "unknown options (:Γ,)" CoaxialFormulation(
         earth_impedance = :carson1926, earth_admittance = :ideal => (Γ = 1e-3im,))
-    @test_throws ArgumentError CoaxialFormulation(
+    @test_throws DomainError CoaxialFormulation(
         earth_impedance = :carson1926 => (integral = (rtol = -1.0,),))
     @test (@inferred compute(
         reference, CoaxialFormulation(earth_impedance = :carson1926,
             earth_admittance = :ideal))) isa Engine.LineParameters
 
     buffers = Engine.initialize_buffers(formulation, reference, input)
-    media = reference.earth.layers
+    media = formulation.equivalent_earth(
+        reference.earth, formulation.earth_properties, 50.0)
+    sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     s = complex(0.0, 2π * 50.0)
     formula = formulation.earth_impedance.air
-    formula(Val(:Z), 1, 1, buffers, input, media, s)
-    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    formula(Val(:Z), 1, 1, buffers, cables, sample, s)
+    formula(Val(:Z), 1, 2, buffers, cables, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
 end

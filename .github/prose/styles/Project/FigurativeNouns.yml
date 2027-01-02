@@ -4,6 +4,8 @@ exceptions:
   - '(?i)(?:the|its|each|an\s+explicit)\s+(?:conductor\s+)?surface[-\s]+(?:terms|impedances?|equations?|recipe|current|approximations|designation|and\s+transfer)'
   - '(?i)(?:its\s+plane|a\s+wire|same\s+separating)\s+surface'
   - '(?i)the\s+surface\s+z'
+  # The bare word is Project.FigurativeSurface.
+  - '(?i)^(?!(?:prose|canonical|[a-z]+-facing|documented|visible|readable|printed|rendered) )[a-z-]+ (?:(?!(?:prose|canonical|documented|visible|readable|printed|rendered) )[a-z-]+ )?surface$'
 tests:
   - name: physical interface
     input: "Compute the surface impedance."

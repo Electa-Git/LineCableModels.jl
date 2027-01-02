@@ -3,6 +3,10 @@
 /.linecablemodels/
 /docs/build/
 /docs/Manifest.toml
+/test/health/Manifest.toml
+/test/harmonicpowermodels/Manifest.toml
+/test/powerdynamics/Manifest.toml
+/test/powerimpedance/Manifest.toml
 /docs/src/examples/
 # Vale packages that the prose job downloads.
 /.github/prose/styles/ai-tells/

@@ -14,7 +14,7 @@ struct FormulationOptions{O, NT <: NamedTuple}
     "Options, each in the type of its default."
     values::NT
     function FormulationOptions{O}(values::NT) where {O, NT <: NamedTuple}
-        return validate(new{O, NT}(values))
+        return new{O, NT}(values)
     end
 end
 
@@ -22,9 +22,9 @@ end
 $(TYPEDSIGNATURES)
 
 Build the options of `O` from [`defaults`](@ref) and the supplied keywords.
-[`select`](@ref) converts each value to the type of its default. An option whose default is
-none, `()`, has the type of the value that the caller gives. [`validate`](@ref) then
-checks the record.
+[`select`](@ref) converts each value to the type of its default and checks that it lies in
+the range declared with it. An option whose default is none, `()`, has the type of the value
+that the caller gives.
 
 # Arguments
 
@@ -41,6 +41,7 @@ checks the record.
 # Errors
 
 - Throws `ArgumentError` for a keyword that is not an option of `O`.
+- Throws `DomainError` for a value outside the range of its option.
 """
 function FormulationOptions(::Type{O}; kw...) where {O}
     return FormulationOptions{O}(select(defaults(O), NamedTuple(kw)))
@@ -59,7 +60,7 @@ struct ComputationOptions{B, NT <: NamedTuple}
     "Options, each in the type of its default."
     values::NT
     function ComputationOptions{B}(values::NT) where {B, NT <: NamedTuple}
-        return validate(new{B, NT}(values))
+        return new{B, NT}(values)
     end
 end
 
@@ -68,7 +69,7 @@ $(TYPEDSIGNATURES)
 
 Build the options of `B` for a computation by a formulation of type `F` from
 [`defaults`](@ref) and the supplied keywords. [`select`](@ref) converts each value to its
-declared type. [`validate`](@ref) checks the record after that.
+declared type and checks that it lies in its declared range.
 
 # Arguments
 
@@ -86,6 +87,7 @@ declared type. [`validate`](@ref) checks the record after that.
 # Errors
 
 - Throws `ArgumentError` for a keyword that is not an option of `B`.
+- Throws `DomainError` for a value outside the range of its option.
 """
 function ComputationOptions(::Type{B}, ::Type{F}; kw...) where {B, F}
     return ComputationOptions{B}(select(defaults(B, F), NamedTuple(kw)))
@@ -111,11 +113,19 @@ function Base.:(==)(a::ComputationOptions{B}, b::ComputationOptions{B}) where {B
     return getfield(a, :values) == getfield(b, :values)
 end
 
-# The owner of a record adds the checks of its values.
-validate(options::Union{FormulationOptions, ComputationOptions}) = options
-
 # A scalar option takes the type of its default.
 select(default, value) = convert(typeof(default), value)
+
+# An option declared with its range takes its default unless the caller supplies a value.
+select(option::O, ::O) where {O <: NamedTuple{(:default, :range)}} = option.default
+# The value has the type of the range.
+function select(option::NamedTuple{(:default, :range)}, value::Number)
+    return convert(eltype(option.range), value)
+end
+# An option without a default takes none too.
+function select(option::NamedTuple{(:default, :range), <:Tuple{Tuple{}, Any}}, ::Tuple{})
+    option.default
+end
 
 # An option whose default is none takes one finite value as a complex number.
 function select(::Tuple{}, value::Number)
@@ -127,11 +137,13 @@ end
 $(TYPEDSIGNATURES)
 
 Merge supplied options into their defaults, then convert each value through
-[`select`](@ref).
+[`select`](@ref). An option is declared by its default, or by its default and the range that
+contains its values, `(default = 0, range = 0:typemax(Int))`. The default is none, `()`, where the
+computation determines the value that the caller does not give.
 
 # Arguments
 
-- `declared`: option keys and default values.
+- `declared`: option keys and default values, with their ranges.
 - `supplied`: option values that replace defaults.
 
 # Returns
@@ -142,11 +154,18 @@ Merge supplied options into their defaults, then convert each value through
 # Errors
 
 - Throws `ArgumentError` for a supplied key that `declared` lacks.
+- Throws `DomainError` for a value outside the range of its option.
 """
 function select(declared::NamedTuple, supplied::NamedTuple)
     unknown = setdiff(keys(supplied), keys(declared))
     isempty(unknown) || throw(ArgumentError(
         "unknown options $(Tuple(unknown)); the options are $(keys(declared))"))
     merged = merge(declared, supplied)
-    return NamedTuple{keys(declared)}(map(select, Tuple(declared), Tuple(merged)))
+    values = map(select, Tuple(declared), Tuple(merged))
+    map(keys(declared), Tuple(declared), values) do key, option, value
+        option isa NamedTuple{(:default, :range)} && value !== option.default &&
+            !(value in option.range) &&
+            throw(DomainError(value, "the option $key must be in $(option.range)"))
+    end
+    return NamedTuple{keys(declared)}(values)
 end

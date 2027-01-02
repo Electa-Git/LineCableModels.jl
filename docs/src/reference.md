@@ -5,8 +5,9 @@ CurrentModule = LineCableModels
 ```
 
 The public names of the package are listed below, module by module. The formula families of the
-engine, the reductions, the scan and the functions that the families extend are documented on
-the [theory pages](theory/contents.md).
+engine, the bundle reduction, the scan and the functions that the families extend are documented on
+the [theory pages](theory/contents.md). The line models are documented in
+[Line models](theory/line-models.md).
 
 ## LineCableModels
 
@@ -32,10 +33,28 @@ Modules = [LineCableModels.Commons]
 Order = [:module, :constant, :type, :function, :macro]
 Public = true
 Private = false
+Filter = t -> !(t in (LineCableModels.Commons.integrate, LineCableModels.Commons.initialize_buffers))
 ```
 
 ```@autodocs
 Modules = [LineCableModels.Commons]
+Order = [:type, :function]
+Public = false
+Private = true
+Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+```
+
+## ParametricInputs
+
+```@autodocs
+Modules = [LineCableModels.ParametricInputs]
+Order = [:module, :constant, :type, :function, :macro]
+Public = true
+Private = false
+```
+
+```@autodocs
+Modules = [LineCableModels.ParametricInputs]
 Order = [:type, :function]
 Public = false
 Private = true
@@ -117,7 +136,7 @@ Modules = [LineCableModels.Engine]
 Order = [:module, :constant, :type, :function, :macro]
 Public = true
 Private = false
-Filter = t -> !(t in (LineCableModels.Engine.impedance!, LineCableModels.Engine.potential!, LineCableModels.Engine.to_buffer!, LineCableModels.Engine.from_buffer, LineCableModels.Engine.Λ, LineCableModels.Engine.initialize_buffers, LineCableModels.Engine.admittivity, LineCableModels.Engine.reductions, LineCableModels.Engine.bundle!, LineCableModels.Engine.eliminate!, LineCableModels.Engine.factorize!, LineCableModels.Engine.transposition!, LineCableModels.Engine.solve!, LineCableModels.Engine.modal!, LineCableModels.Engine.roots, LineCableModels.Engine.objective, LineCableModels.Engine.SommerfeldIntegral, LineCableModels.Engine.integrate))
+Filter = t -> !(t in (LineCableModels.Engine.impedance!, LineCableModels.Engine.potential!, LineCableModels.Engine.evaluate!, LineCableModels.Engine.Λ, LineCableModels.Engine.initialize_buffers, LineCableModels.Engine.admittivity, LineCableModels.Engine.BundleReduction, LineCableModels.Engine.KronReduction, LineCableModels.Engine.Medium, LineCableModels.Engine.SurfaceCurrent, LineCableModels.Engine.BoundaryCharge, LineCableModels.Engine.factorize!, LineCableModels.Engine.Computation, LineCableModels.Engine.init, LineCableModels.Engine.solve!, LineCableModels.Engine.step!, LineCableModels.Engine.stepfrequency!, LineCableModels.Engine.modal!, LineCableModels.Engine.roots!, LineCableModels.Engine.regular!, LineCableModels.Engine.objective!, LineCableModels.Engine.SommerfeldIntegral, LineCableModels.Engine.integrate))
 ```
 
 ```@autodocs
@@ -126,6 +145,13 @@ Order = [:type, :function]
 Public = false
 Private = true
 Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+```
+
+## ATPDraw
+
+```@autodocs
+Modules = [LineCableModels.ATPDraw]
+Order = [:module, :function]
 ```
 
 ## Gmsh extension

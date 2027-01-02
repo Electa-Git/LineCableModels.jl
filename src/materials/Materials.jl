@@ -1,208 +1,328 @@
 """
     LineCableModels.Materials
 
-Define the electromagnetic and thermal properties of the materials of a cable.
+Define the electrical and thermal properties of the materials of a cable. The properties of each
+physics are the fields of one record, [`Electric`](@ref) or [`Thermal`](@ref).
 """
 module Materials
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ..Commons: validate
 
-export Material, material
+export Material, Electric, Thermal
+export resistivity, permittivity, permeability, reference_temperature,
+       temperature_coefficient, loss_tangent, heat_capacity, emissivity, absorptivity,
+       viscosity, expansion
 
 """
 $(TYPEDEF)
 
-Store the electromagnetic and thermal properties of one material. Its class, `:conductor`,
-`:insulator` or `:semicon`, is the type parameter `K`, so that dispatch selects the laws and
-the formulations by it.
+Store the electrical properties of one material.
 
 $(TYPEDFIELDS)
 """
-struct Material{T <: Real, K}
-    "Electrical resistivity at the reference temperature `T0` \\[Ω·m\\]."
-    rho::T
+struct Electric{T <: Real}
+    "Electrical resistivity at the reference temperature `T₀` \\[Ω·m\\]."
+    ρ::T
     "Relative permittivity \\[dimensionless\\]."
-    eps_r::T
+    εᵣ::T
     "Relative permeability \\[dimensionless\\]."
-    mu_r::T
+    μᵣ::T
     "Reference temperature \\[°C\\]."
-    T0::T
-    "Temperature coefficient of resistivity \\[1/°C\\]."
-    alpha::T
-    "Thermal resistivity \\[K·m/W\\]."
-    rho_thermal::T
-    "Maximum continuous operating temperature \\[°C\\]."
-    theta_max::T
-    "Polarization loss tangent, apart from the conduction given by `rho` \\[dimensionless\\]."
-    tan_delta::T
-    "Solar-absorption coefficient \\[dimensionless\\]."
-    sigma_solar::T
-    function Material{T, K}(rho::T, eps_r::T, mu_r::T, T0::T, alpha::T, rho_thermal::T,
-            theta_max::T, tan_delta::T, sigma_solar::T) where {T <: Real, K}
-        return validate(new{T, K}(
-            rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max, tan_delta, sigma_solar))
+    T₀::T
+    "Temperature coefficient of the resistivity \\[1/K\\]."
+    α::T
+    "Polarization loss tangent, apart from the conduction given by `ρ` \\[dimensionless\\]."
+    tanδ::T
+    function Electric{T}(ρ, εᵣ, μᵣ, T₀, α, tanδ) where {T <: Real}
+        return new{T}(ρ, εᵣ, μᵣ, T₀, α, tanδ)
     end
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Construct a material of class `K`, given as `Val(K)` so that the class is known at compile time. The arguments are the fields of [`Material`](@ref), in their order.
+Construct the electrical properties of a material in the type that they promote to with
+`Float64`.
 
-# Returns
+# Keywords
 
-- A `Material{T, K}`, where `T` is the type that the properties promote to with `Float64`.
+- `rho`: electrical resistivity `ρ` at the reference temperature \\[Ω·m\\].
+- `eps_r`: relative permittivity `εᵣ` \\[dimensionless\\]. Default: `1`.
+- `mu_r`: relative permeability `μᵣ` \\[dimensionless\\]. Default: `1`.
+- `T0`: reference temperature `T₀` \\[°C\\]. Default: `20`.
+- `alpha`: temperature coefficient `α` of the resistivity \\[1/K\\]. Default: `0`.
+- `tan_delta`: polarization loss tangent `tanδ` \\[dimensionless\\]. Default: `0`.
 
 # Errors
 
 - Throws `DomainError` when a property is outside its physical domain or is not finite. The
   resistivity alone can be infinite.
+"""
+function Electric(; rho::Real, eps_r::Real = 1, mu_r::Real = 1, T0::Real = 20,
+        alpha::Real = 0, tan_delta::Real = 0)
+    T = promote_type(Float64, typeof(rho), typeof(eps_r), typeof(mu_r), typeof(T0),
+        typeof(alpha), typeof(tan_delta))
+    electric = Electric{T}(rho, eps_r, mu_r, T0, alpha, tan_delta)
+    (; ρ, εᵣ, μᵣ, T₀, α, tanδ) = electric
+    isnan(ρ) && throw(DomainError(ρ, "electric.rho must not be NaN"))
+    ρ > zero(ρ) || throw(DomainError(ρ, "electric.rho must be positive"))
+    isfinite(εᵣ) && εᵣ >= zero(εᵣ) ||
+        throw(DomainError(εᵣ, "electric.eps_r must be nonnegative and finite"))
+    isfinite(μᵣ) && μᵣ > zero(μᵣ) ||
+        throw(DomainError(μᵣ, "electric.mu_r must be positive and finite"))
+    isfinite(T₀) || throw(DomainError(T₀, "electric.T0 must be finite"))
+    isfinite(α) || throw(DomainError(α, "electric.alpha must be finite"))
+    isfinite(tanδ) && tanδ >= zero(tanδ) ||
+        throw(DomainError(tanδ, "electric.tan_delta must be nonnegative and finite"))
+    return electric
+end
+
+"""
+$(TYPEDEF)
+
+Store the thermal properties of one material. A property that is not given is `nothing`.
+
+$(TYPEDFIELDS)
+"""
+struct Thermal{T <: Real}
+    "Thermal resistivity \\[K·m/W\\]."
+    ρ::Union{T, Nothing}
+    "Heat capacity per unit volume \\[J/(m³·K)\\]."
+    c::Union{T, Nothing}
+    "Emissivity \\[dimensionless\\]."
+    ε::Union{T, Nothing}
+    "Absorptivity of the solar radiation \\[dimensionless\\]."
+    σ::Union{T, Nothing}
+    "Kinematic viscosity \\[m²/s\\]."
+    ν::Union{T, Nothing}
+    "Coefficient of thermal expansion \\[1/K\\]."
+    β::Union{T, Nothing}
+    function Thermal{T}(ρ, c, ε, σ, ν, β) where {T <: Real}
+        return new{T}(ρ, c, ε, σ, ν, β)
+    end
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Construct the thermal properties of a material in the type that they promote to with
+`Float64`. Each property is `nothing` by default.
+
+# Keywords
+
+- `rho`: thermal resistivity `ρ` \\[K·m/W\\].
+- `c`: heat capacity per unit volume `c` \\[J/(m³·K)\\].
+- `eps`: emissivity `ε` \\[dimensionless\\].
+- `sigma`: absorptivity `σ` of the solar radiation \\[dimensionless\\].
+- `nu`: kinematic viscosity `ν` \\[m²/s\\].
+- `beta`: coefficient of thermal expansion `β` \\[1/K\\].
+
+# Errors
+
+- Throws `DomainError` when a property is outside its physical domain or is not finite.
+"""
+function Thermal(; rho::Union{Real, Nothing} = nothing, c::Union{Real, Nothing} = nothing,
+        eps::Union{Real, Nothing} = nothing, sigma::Union{Real, Nothing} = nothing,
+        nu::Union{Real, Nothing} = nothing, beta::Union{Real, Nothing} = nothing)
+    properties = (rho, c, eps, sigma, nu, beta)
+    T = promote_type(Float64, map(typeof, filter(!isnothing, properties))...)
+    thermal = Thermal{T}(properties...)
+    (; ρ, c, ε, σ, ν, β) = thermal
+    ρ === nothing || isfinite(ρ) && ρ > zero(ρ) ||
+        throw(DomainError(ρ, "thermal.rho must be positive and finite"))
+    c === nothing || isfinite(c) && c > zero(c) ||
+        throw(DomainError(c, "thermal.c must be positive and finite"))
+    ε === nothing || zero(ε) <= ε <= one(ε) ||
+        throw(DomainError(ε, "thermal.eps must be between 0 and 1"))
+    σ === nothing || zero(σ) <= σ <= one(σ) ||
+        throw(DomainError(σ, "thermal.sigma must be between 0 and 1"))
+    ν === nothing || isfinite(ν) && ν > zero(ν) ||
+        throw(DomainError(ν, "thermal.nu must be positive and finite"))
+    β === nothing || isfinite(β) ||
+        throw(DomainError(β, "thermal.beta must be finite"))
+    return thermal
+end
+
+Base.eltype(::Union{Electric{T}, Thermal{T}}) where {T} = T
+
+function Base.convert(::Type{Electric{T}}, electric::Electric) where {T <: Real}
+    (; ρ, εᵣ, μᵣ, T₀, α, tanδ) = electric
+    return Electric{T}(ρ, εᵣ, μᵣ, T₀, α, tanδ)
+end
+function Base.convert(::Type{Thermal{T}}, thermal::Thermal) where {T <: Real}
+    (; ρ, c, ε, σ, ν, β) = thermal
+    return Thermal{T}(ρ, c, ε, σ, ν, β)
+end
+
+# The keywords of a record as a named tuple convert to the record.
+Base.convert(::Type{Electric}, properties::NamedTuple) = Electric(; properties...)
+Base.convert(::Type{Thermal}, properties::NamedTuple) = Thermal(; properties...)
+
+"""
+    resistivity(electric)
+    resistivity(thermal)
+
+Return the electrical resistivity of an [`Electric`](@ref) at its reference temperature
+\\[Ω·m\\], or the thermal resistivity of a [`Thermal`](@ref) \\[K·m/W\\].
+"""
+resistivity(properties::Union{Electric, Thermal}) = properties.ρ
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the relative permittivity \\[dimensionless\\].
+"""
+permittivity(electric::Electric) = electric.εᵣ
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the relative permeability \\[dimensionless\\].
+"""
+permeability(electric::Electric) = electric.μᵣ
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the reference temperature of the resistivity \\[°C\\].
+"""
+reference_temperature(electric::Electric) = electric.T₀
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the temperature coefficient of the resistivity \\[1/K\\].
+"""
+temperature_coefficient(electric::Electric) = electric.α
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the polarization loss tangent \\[dimensionless\\].
+"""
+loss_tangent(electric::Electric) = electric.tanδ
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the heat capacity per unit volume \\[J/(m³·K)\\].
+"""
+heat_capacity(thermal::Thermal) = thermal.c
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the emissivity \\[dimensionless\\].
+"""
+emissivity(thermal::Thermal) = thermal.ε
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the absorptivity of the solar radiation \\[dimensionless\\].
+"""
+absorptivity(thermal::Thermal) = thermal.σ
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the kinematic viscosity \\[m²/s\\].
+"""
+viscosity(thermal::Thermal) = thermal.ν
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the coefficient of thermal expansion \\[1/K\\].
+"""
+expansion(thermal::Thermal) = thermal.β
+
+"""
+$(TYPEDEF)
+
+Store the electrical and the thermal properties of one material. Its class, `:conductor`,
+`:insulator` or `:semicon`, is the type parameter `K`, so that dispatch selects the
+relations and the formulations by it.
+
+$(TYPEDFIELDS)
+"""
+struct Material{T <: Real, K}
+    "Electrical properties."
+    electric::Electric{T}
+    "Thermal properties."
+    thermal::Thermal{T}
+    function Material{T, K}(electric::Electric{T}, thermal::Thermal{T}) where {T <: Real, K}
+        return new{T, K}(electric, thermal)
+    end
+end
+
+# The class is given as `Val(K)`, so that it is known at compile time.
+function Material(::Val{K}; electric, thermal = (;)) where {K}
+    K === :conductor || K === :insulator || K === :semicon ||
+        throw(DomainError(K, "Material class :$K must be :conductor, :insulator or :semicon"))
+    electric, thermal = convert(Electric, electric), convert(Thermal, thermal)
+    T = promote_type(eltype(electric), eltype(thermal))
+    return Material{T, K}(convert(Electric{T}, electric), convert(Thermal{T}, thermal))
+end
+
+"""
+    Material(kind; electric, thermal = (;))
+
+Construct a material of class `kind` from its electrical and its thermal properties.
+
+# Arguments
+
+- `kind`: class of the material, `:conductor`, `:insulator` or `:semicon`.
+
+# Keywords
+
+- `electric`: the keywords of [`Electric`](@ref) as a named tuple, such as
+  `(; rho = 1.72e-8, alpha = 0.00393)`, or the record of another material.
+- `thermal`: the keywords of [`Thermal`](@ref) as a named tuple, or the record of another
+  material. Default: `(;)`, by which each thermal property is `nothing`.
+
+# Returns
+
+- A `Material{T, kind}`, where `T` is the type that the properties promote to with
+  `Float64`.
+
+# Errors
+
+- Throws `DomainError` when a property is outside its physical domain or is not finite. The
+  electrical resistivity alone can be infinite.
 - Throws `DomainError` when the class is not `:conductor`, `:insulator` or `:semicon`.
 """
-function Material(::Val{K}, rho::Real, eps_r::Real, mu_r::Real, T0::Real, alpha::Real,
-        rho_thermal::Real, theta_max::Real, tan_delta::Real, sigma_solar::Real) where {K}
-    values = promote(
-        rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max, tan_delta, sigma_solar)
-    T = promote_type(Float64, eltype(values))
-    return Material{T, K}(convert.(T, values)...)
-end
+Material(kind::Symbol; properties...) = Material(Val(kind); properties...)
 
 """
 $(TYPEDSIGNATURES)
 
 Construct the material of the class of the combination of two dielectrics, with the
-properties `values` in the order of the fields of [`Material`](@ref). The combination of two
-insulators is an insulator, and that of a semicon with an insulator or another semicon is a
-semicon. A conductor is not combined with a dielectric, and the call has no method.
+`properties` of the constructor of [`Material`](@ref). The combination of two insulators is an
+insulator, and that of a semicon with an insulator or another semicon is a semicon. A conductor
+is not combined with a dielectric, and the call has no method.
 """
-function Material(::Material{<:Real, :insulator}, ::Material{<:Real, :insulator},
-        values::Real...)
-    return Material(Val(:insulator), values...)
+function Material(::Material{<:Real, :insulator}, ::Material{<:Real, :insulator};
+        properties...)
+    return Material(Val(:insulator); properties...)
 end
 function Material(::Union{Material{<:Real, :insulator}, Material{<:Real, :semicon}},
-        ::Union{Material{<:Real, :insulator}, Material{<:Real, :semicon}}, values::Real...)
-    return Material(Val(:semicon), values...)
+        ::Union{Material{<:Real, :insulator}, Material{<:Real, :semicon}}; properties...)
+    return Material(Val(:semicon); properties...)
 end
 
-"""
-$(TYPEDSIGNATURES)
-
-Construct the composite material of the dielectrics `media` that lie side by side in one
-layer, each with its fraction `f` of the area \\[dimensionless\\]. Under a radial field they
-are in parallel:
-
-```math
-\\frac{1}{\\rho} = \\sum_k \\frac{f_k}{\\rho_k}, \\qquad
-\\varepsilon_r = \\sum_k f_k \\varepsilon_k, \\qquad
-\\varepsilon_r \\tan\\delta = \\sum_k f_k \\varepsilon_k \\tan\\delta_k.
-```
-
-The other properties are those of the last material. The composite is an insulator when
-each material is one, and a semicon otherwise. Regions of one material have that material
-as their composite, whatever their fractions.
-"""
-function Material(media::AbstractVector{<:Material}, f::AbstractVector{<:Real})
-    allequal(media) && return first(media)
-    eps_r = sum(f .* [medium.eps_r for medium in media])
-    base = last(media)
-    values = (
-        inv(sum(f ./ [medium.rho for medium in media])), eps_r, base.mu_r, base.T0,
-        base.alpha, base.rho_thermal, base.theta_max,
-        sum(f .* [medium.eps_r * medium.tan_delta for medium in media]) / eps_r,
-        base.sigma_solar)
-    return foldl((merged, medium) -> Material(merged, medium, values...), media)
+# The class of a material is a parameter of its type that its fields do not give, and it stays.
+function Base.map(f, material::Material{T, K}) where {T, K}
+    electric, thermal = map(f, material.electric), map(f, material.thermal)
+    return Material{eltype(electric), K}(electric, thermal)
 end
 
-"""
-$(TYPEDSIGNATURES)
-
-Construct a material of class `kind`. The arguments and keywords are the fields of
-[`Material`](@ref).
-
-# Returns
-
-- A `Material{T, kind}`, where `T` is the type that the properties promote to with
-  `Float64`.
-
-# Errors
-
-- Throws `DomainError` when a property is outside its physical domain or is not finite. The
-  resistivity alone can be infinite.
-- Throws `DomainError` when the class is not `:conductor`, `:insulator` or `:semicon`.
-"""
-function Material(kind::Symbol, rho::Real, eps_r::Real = 1, mu_r::Real = 1, T0::Real = 20,
-        alpha::Real = 0; rho_thermal::Real = 0, theta_max::Real = 90, tan_delta::Real = 0,
-        sigma_solar::Real = 0)
-    return Material(Val(kind), rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max,
-        tan_delta, sigma_solar)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Build the [`Material`](@ref) of class `kind` from its properties, given as keywords with the
-names and defaults of the positional constructor.
-
-# Returns
-
-- A `Material{T, kind}`, where `T` is the type that the properties promote to with
-  `Float64`.
-"""
-function material(;
-        kind::Symbol, rho::Real, eps_r::Real = 1, mu_r::Real = 1, T0::Real = 20,
-        alpha::Real = 0, rho_thermal::Real = 0, theta_max::Real = 90, tan_delta::Real = 0,
-        sigma_solar::Real = 0)
-    return Material(Val(kind), rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max,
-        tan_delta, sigma_solar)
-end
-
-function Base.map(f, value::Material{T, K}) where {T, K}
-    return material(; kind = K, rho = f(value.rho), eps_r = f(value.eps_r),
-        mu_r = f(value.mu_r), T0 = f(value.T0), alpha = f(value.alpha),
-        rho_thermal = f(value.rho_thermal), theta_max = f(value.theta_max),
-        tan_delta = f(value.tan_delta), sigma_solar = f(value.sigma_solar))
-end
-
-Base.eltype(::Material{T, K}) where {T, K} = T
+Base.eltype(::Material{T}) where {T} = T
 
 function Base.convert(::Type{Material{T}}, material::Material{
         <:Real, K}) where {T <: Real, K}
-    return Material{T, K}(convert(T, material.rho), convert(T, material.eps_r),
-        convert(T, material.mu_r), convert(T, material.T0), convert(T, material.alpha),
-        convert(T, material.rho_thermal), convert(T, material.theta_max),
-        convert(T, material.tan_delta), convert(T, material.sigma_solar))
-end
-
-function validate(material::Material{<:Real, K}) where {K}
-    throw(DomainError(material,
-        "Material class :$K must be :conductor, :insulator or :semicon"))
-end
-
-function validate(material::Union{Material{T, :conductor}, Material{T, :insulator},
-        Material{T, :semicon}}) where {T}
-    isnan(material.rho) && throw(DomainError(material.rho, "Material.rho must not be NaN"))
-    material.rho > zero(material.rho) ||
-        throw(DomainError(material.rho, "Material.rho must be positive"))
-    isfinite(material.eps_r) && material.eps_r >= zero(material.eps_r) ||
-        throw(DomainError(material.eps_r, "Material.eps_r must be nonnegative and finite"))
-    isfinite(material.mu_r) && material.mu_r > zero(material.mu_r) ||
-        throw(DomainError(material.mu_r, "Material.mu_r must be positive and finite"))
-    isfinite(material.T0) || throw(DomainError(material.T0, "Material.T0 must be finite"))
-    isfinite(material.alpha) ||
-        throw(DomainError(material.alpha, "Material.alpha must be finite"))
-    isfinite(material.rho_thermal) && material.rho_thermal >= zero(material.rho_thermal) ||
-        throw(DomainError(material.rho_thermal,
-            "Material.rho_thermal must be nonnegative and finite"))
-    isfinite(material.theta_max) ||
-        throw(DomainError(material.theta_max, "Material.theta_max must be finite"))
-    isfinite(material.tan_delta) && material.tan_delta >= zero(material.tan_delta) ||
-        throw(DomainError(material.tan_delta,
-            "Material.tan_delta must be nonnegative and finite"))
-    isfinite(material.sigma_solar) && material.sigma_solar >= zero(material.sigma_solar) ||
-        throw(DomainError(material.sigma_solar,
-            "Material.sigma_solar must be nonnegative and finite"))
-    return material
+    return Material{T, K}(
+        convert(Electric{T}, material.electric), convert(Thermal{T}, material.thermal))
 end
 
 end

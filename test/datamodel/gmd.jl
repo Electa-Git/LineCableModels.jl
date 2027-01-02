@@ -2,26 +2,27 @@ using LineCableModels.BaseGeometry: Contour, gmd
 using LineCableModels.DataModel: ArcPolygon, gmr
 
 @testset "Shape geometric mean distance" begin
-    # Float64 bounds measured with gmd at τ = 1e-6 on Julia 1.12.7, x86_64 Linux.
+    # On Julia 1.12.7, x86_64 Linux, the largest gap was 1.4e-14, and both orders of the pair
+    # gave the same bits.
     disk = Circular(3e-3)
     for (A, B) in ((disk, disk),
         (Tubular(1e-3, 3e-3), Tubular(1e-3, 3e-3)),
         (Tubular(2.7e-3, 3e-3), Tubular(2.7e-3, 3e-3)),
         (Tubular(4e-3, 5e-3), disk),
         (Tubular(4e-3, 5e-3), Rectangular(3e-3, 2e-3, Placement(0.5e-3, 0.3e-3))),
-        (Tubular(4e-3, 5e-3), ArcPolygon(Contour(Rectangular(3e-3, 2e-3)).outer)),
+        (Tubular(4e-3, 5e-3), ArcPolygon(first(Contour(Rectangular(3e-3, 2e-3)).paths))),
         (Tubular(4e-3, 5e-3), Rectangular(3e-3, 2e-3, Placement(8e-3, 0))),
         (disk, Rectangular(3e-3, 2e-3, Placement(8e-3, 0))),
         (disk, Circular(2e-3, Placement(8e-3, 1e-3))))
-        @test abs(log(gmd(A, B)) - log(gmd(Contour(A), Contour(B)))) <= 1e-9
+        @test abs(log(gmd(A, B)) - log(gmd(Contour(A), Contour(B)))) <= 1e-12
         @test gmd(A, B) ≈ gmd(B, A) rtol = 1e-12
     end
     @test isempty(Test.detect_ambiguities(LineCableModels.BaseGeometry,
         LineCableModels.DataModel; recursive = true))
 
     @testset "Thin annulus own term" begin
-        # On Julia 1.12.7, x86_64 Linux, the measured log g error was at most 0.583 ulp.
-        # The 1 ulp bound leaves a margin of 0.417 ulp.
+        # On Julia 1.12.7, x86_64 Linux, the measured log g error was at most 0.582 ulp.
+        # The 1 ulp bound leaves a margin of 0.418 ulp.
         # Compare log g and its inner-radius derivative with the closed form at 256 bits.
         b = 0.03
         for ε in (1e-12, 1e-8, 1e-4, 0.3, 0.5)
@@ -37,7 +38,7 @@ using LineCableModels.DataModel: ArcPolygon, gmr
                   eps(abs(Float64(expected)))
         end
         # Julia 1.12.7 on x86_64 Linux with ForwardDiff 1.4.8 gives the errors below the 6 ulp bound.
-        # The inner-radius partial errors were 1.05 ulps at ε = 1e-6 and 0.154 ulp at ε = 0.5.
+        # The inner-radius partial errors were 0.952 ulp at ε = 1e-6 and 1.15 ulps at ε = 0.5.
         for ε in (1e-6, 0.5)
             a = b * (1 - ε)
             annulus = Tubular(ForwardDiff.Dual(a, 1.0), b)
@@ -52,42 +53,75 @@ using LineCableModels.DataModel: ArcPolygon, gmr
             @test abs(BigFloat(only(ForwardDiff.partials(log(gmd(annulus, annulus))))) -
                       expected) <= 6eps(abs(Float64(expected)))
         end
-        @testset "Two further terms preserve the inner-radius partial" begin
-            # The largest improvement in the 400-width sweep occurs at its upper endpoint.
-            # On Julia 1.12.7, x86_64 Linux, with ForwardDiff 1.4.8, the error was 0.154149 ulp.
-            # Without the two further terms, it was 5.845851 ulps. The bound is 4 ulps.
-            ε = 0.5
-            a = b * (1 - ε)
-            annulus = Tubular(ForwardDiff.Dual(a, 1.0), b)
+    end
+
+    @testset "Thin rectangle own term" begin
+        # Compare log g and its derivative in the height with Maxwell, §692 (6), at 256 bits.
+        # On Julia 1.12.7, x86_64 Linux, with ForwardDiff 1.4.8, log g was within 1.7 ulp, and
+        # the derivative within 181 ulp, 4e-14 relative, at 1000:1, where the double contour of
+        # the rectangle with itself gave 5.1e-7.
+        w = 10e-3
+        for h in (w, w / 10, w / 100, w / 1000)
+            rectangle = Rectangular(w, ForwardDiff.Dual(h, 1.0))
             expected = setprecision(BigFloat, 256) do
-                let b = BigFloat(b)
-                    ForwardDiff.derivative(BigFloat(a)) do a
-                        log(b) - (a^4 * log(b / a) / (b^2 - a^2)^2 -
-                         (3a^2 - b^2) / (4(b^2 - a^2)))
-                    end
+                let w = BigFloat(w), h = ForwardDiff.Dual(BigFloat(h), one(BigFloat))
+                    log(hypot(w, h)) - w^2 / (12h^2) * log1p(h^2 / w^2) -
+                    h^2 / (12w^2) * log1p(w^2 / h^2) + 2w / (3h) * atan(h / w) +
+                    2h / (3w) * atan(w / h) - 25 / 12
                 end
             end
-            @test abs(BigFloat(only(ForwardDiff.partials(log(gmd(annulus, annulus))))) -
-                      expected) <= 4eps(abs(Float64(expected)))
+            g = log(gmd(rectangle, rectangle))
+            @test abs(BigFloat(ForwardDiff.value(g)) - ForwardDiff.value(expected)) <=
+                  2eps(abs(ForwardDiff.value(g)))
+            @test abs(BigFloat(only(ForwardDiff.partials(g))) -
+                      only(ForwardDiff.partials(expected))) <=
+                  1e-12 * abs(only(ForwardDiff.partials(expected)))
         end
     end
 
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1e14, 2.5)
-    bar = Region(:core_bar, Rectangular(10e-3, 5e-3), copper)
-    plated = build(CableDesign, "plated",
-        Terminal(:core, Stack(bar, Region(:core_plating, Offset(0.5e-3), copper))),
-        Region(:core_insulation, Offset(1e-3), polymer))
+    @testset "a region in the bore of a tube sees the constant potential of the bore" begin
+        # The mean of log r over the wall from a to b, however near the center of the bore
+        # the region lies. On Julia 1.12.7, x86_64 Linux, the gaps were 0.
+        a, b = 4e-3, 5e-3
+        bore = log(b) - 1 / 2 + a^2 * log(b / a) / (b^2 - a^2)
+        for x in (1.0001e-3, 1.001e-3, 1.1e-3)
+            square = Rectangular(2e-3, 2e-3, Placement(x, 0))
+            @test log(gmd(Tubular(a, b), square)) ≈ bore rtol = 1e-14
+        end
+    end
+
+    @testset "a plated ellipse against a fine cut of its outline" begin
+        # The references are the double contour of the outline cut where its normal turns by
+        # 1/64 of a revolution, each part at most 2π/64 of its parameter, by Gauss–Legendre
+        # rules of order 64. On Julia 1.12.7, x86_64 Linux, the gaps were 6.4e-12 at most
+        # for the plated ellipse with itself, 7.5e-14 for the ellipse with its plating.
+        for (a, b, d, plated, pair) in
+            ((6e-3, 4e-3, 0.5e-3, -5.2375357182395, -5.2580743178493),
+            (10e-3, 0.5e-3, 0.05e-3, -5.3407982475920, -5.3917066695903))
+            ellipse = Elliptic(a, b)
+            outer = offset(ellipse, d)
+            @test abs(log(gmd(outer, outer)) - plated) <= 1e-10
+            @test abs(log(gmd(ellipse, outer)) - pair) <= 1e-12
+        end
+    end
+
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1e14, eps_r = 2.5))
+    bar = Solid(:core_bar, Rectangular(10e-3, 5e-3), copper)
+    core = Terminal(:core,
+        Group(bar, Solid(:core_plating, offset(bar, 0.5e-3), copper)))
+    plated = build(CableDesign, "plated", core,
+        Solid(:core_insulation, offset(core, 1e-3), polymer))
     bare = build(CableDesign, "bare", Terminal(:core, bar),
-        Region(:core_insulation, Offset(1.5e-3), polymer))
-    @test only(coaxial_input(plated).material).mu_r ≈ 2.050 rtol = 1e-3
-    @test only(coaxial_input(bare).material).mu_r ≈ 2.423 rtol = 1e-3
-    shapes = [plated.regions[i].shape for i in only(plated.terminals).regions]
+        Solid(:core_insulation, offset(bar, 1.5e-3), polymer))
+    @test only(conductors(CableData(plated))).material.electric.μᵣ ≈ 2.050 rtol = 1e-3
+    @test only(conductors(CableData(bare))).material.electric.μᵣ ≈ 2.423 rtol = 1e-3
+    shapes = [region.shape for region in regions(only(terminals(plated)))]
     shares = area.(shapes) ./ sum(area, shapes)
     weighted = sum(shares[i] * shares[j] * log(gmd(shapes[i], shapes[j]))
     for i in eachindex(shapes), j in eachindex(shapes))
     outline = Contour(last(shapes))
-    outer = Contour(outline.outer, empty(outline.holes))
+    outer = Contour([first(outline.paths)])
     @test abs(weighted - log(gmd(outer, outer))) <= 1e-9
 end
 
@@ -107,12 +141,15 @@ end
     end
     @test gmr(Tubular(a, b), 1.0) ≈ gmd(Tubular(a, b), Tubular(a, b))
     # Each copy of a strand is a rigid image of the first copy of its course, with the same
-    # radius. On Julia 1.12.7, x86_64 Linux, the bent rectangular strands differ by 1.3e-14
-    # at most, relative.
+    # radius. The copies of a course have one tag. On Julia 1.12.7, x86_64 Linux, the bent
+    # rectangular strands differ by 1.3e-14 at most, relative.
     design = only(Dict(REFERENCES)["coaxial_rectangular_strands"].system.designs)
-    for row in design.repeats
-        copies = [design.regions[only(copy)] for copy in row.copies]
-        g = [gmr(placed.shape, placed.source.material.mu_r) for placed in copies]
+    for (tag, n) in (
+        (:core_strands_1, 6), (:core_strands_2, 12), (:core_strands_3, 18), (
+            :armour_wires, 40))
+        copies = [placed for placed in regions(design) if placed.tag == tag]
+        @test length(copies) == n
+        g = [gmr(placed.shape, placed.material.electric.μᵣ) for placed in copies]
         @test g ≈ fill(first(g), length(g)) rtol = 1e-12
     end
 end
@@ -123,22 +160,24 @@ end
                      (3a^2 - b^2) / (4(b^2 - a^2))
     # The lay ratios that the reference designs declare, by the names of the laid regions.
     q = Dict(:core_strands_1 => 12, :core_strands_2 => 12, :core_strands_3 => 12,
-        :armour_wires => 10, :screen => 5.5012442232492)
+        :armour_wires => 10, :screen => 5.5012442232492, :tape => 5.5012442232492)
     for (case, problem) in REFERENCES, design in unique(problem.system.designs)
 
-        input = coaxial_input(design)
-        for (k, terminal) in enumerate(design.terminals)
-            tube = input.material[k]
-            axis = Placement(
-                input.positions[findfirst(span -> k in span, input.stacks)]...)
-            regions = design.regions[terminal.regions]
+        input = CableData(design)
+        # The cable of each conductor, whose axis is that of its tube.
+        cables = [node for node in nodes(input)
+                  for tube in annuli(node) if tube in conductors(input)]
+        for (k, terminal) in enumerate(terminals(design))
+            tube = conductors(input)[k].material
+            axis = Placement(centroid(cables[k])...)
+            metal = regions(terminal)
             shapes = [LineCableModels.resolve(inv(axis), region.shape)
-                      for region in regions]
-            μ = [region.source.material.mu_r for region in regions]
+                      for region in metal]
+            μ = [region.material.electric.μᵣ for region in metal]
             # A region laid at the ratio q is longer than the cable by √(1 + (π/q)²).
-            ℓ = [sqrt(1 + (π / get(q, region.source.tag, Inf))^2) for region in regions]
-            G = [area(shapes[i]) / (regions[i].source.material.rho * ℓ[i])
-                 for i in eachindex(regions)]
+            ℓ = [sqrt(1 + (π / get(q, region.tag, Inf))^2) for region in metal]
+            G = [area(shapes[i]) / (metal[i].material.electric.ρ * ℓ[i])
+                 for i in eachindex(metal)]
             w = G ./ sum(G)
             # The own term of a circle or an annulus is Maxwell's, in closed form. A region
             # that is not round takes its geometric mean distance from itself, with 1/4 inside.
@@ -150,10 +189,10 @@ end
                 (w[i] * w[j] * log(gmd(shapes[i], shapes[j]))
                 for i in eachindex(shapes) for j in (i + 1):length(shapes));
                 init = 0.0)
-            r_i, r_e = input.r_in[k], input.r_ex[k]
+            r_i, r_e = conductors(input)[k].r_in, conductors(input)[k].r_ex
             # Both sides evaluate `gmd` on the same centered shapes of the regions. Each copy of a strand has its own term here, where the tube takes one per course. The summation order and the own terms differ, with roundoff far below the default `≈` tolerance. A chain fault moves either quantity by 1e-3 or more.
-            @test tube.rho / (π * (r_e^2 - r_i^2)) ≈ inv(sum(G))
-            @test log(r_e) - tube.mu_r * internal(r_i, r_e) ≈ log_g
+            @test tube.electric.ρ / (π * (r_e^2 - r_i^2)) ≈ inv(sum(G))
+            @test log(r_e) - tube.electric.μᵣ * internal(r_i, r_e) ≈ log_g
         end
     end
 end

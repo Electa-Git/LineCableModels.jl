@@ -1,108 +1,136 @@
 """
 $(TYPEDSIGNATURES)
 
+Write `value` under `name` in the syntax that the parsers of Gmsh and GetDP share. A number
+has 17 significant digits, a list of numbers is in braces and a string in quotes. A record
+writes each of its values under `name` followed by the value's own name, and a list of
+records writes record `i` with the suffix `~{i-1}`. A name that a record lacks is not
+written. An empty list of another element type is an empty list.
+
+# Errors
+
+- `ArgumentError` for a string that holds `"`, which neither parser reads.
+- `ArgumentError` for a nonempty list of another element type.
+"""
+function define(io::IO, name::AbstractString, value::Real)
+    println(io, name, " = ", @sprintf("%.17g", Float64(value)), ";")
+    return
+end
+
+function define(io::IO, name::AbstractString,
+        value::Union{AbstractVector{<:Real}, Tuple{Vararg{Real}}})
+    println(io, name, "() = {",
+        join((@sprintf("%.17g", Float64(number)) for number in value), ", "), "};")
+    return
+end
+
+function define(io::IO, name::AbstractString, value::AbstractString)
+    occursin('"', value) &&
+        throw(ArgumentError("$name: Gmsh and GetDP read no \" in $value"))
+    println(io, name, " = \"", value, "\";")
+    return
+end
+
+function define(io::IO, name::AbstractString, record::NamedTuple)
+    for (field, value) in pairs(record)
+        define(io, string(name, field), value)
+    end
+    return
+end
+
+function define(io::IO, name::AbstractString, value::AbstractVector)
+    isempty(value) || throw(ArgumentError("$name: a list holds numbers or records"))
+    println(io, name, "() = {};")
+    return
+end
+
+function define(io::IO, name::AbstractString, records::AbstractVector{<:NamedTuple})
+    for (i, record) in enumerate(records), (field, value) in pairs(record)
+
+        define(io, string(name, field, "~{", i - 1, "}"), value)
+    end
+    return
+end
+
+"""
+$(TYPEDSIGNATURES)
+
 Write the native model data of `model` to `input/model_data.pro` of the run directory at
 `path`, with the mesh and solver controls in `options`. Write also the vacuum permittivity
 and permeability of the package.
 Write ``FEMCircleSegments=segments(τ)``, where ``τ=ConductorGeometryTolerance``.
-Use 17 significant digits for numbers and braces for numerical lists. Each region's mesh
-parameters come from `section`, and passive annuli from `model.layer`. The data have no
-frequency, and one file serves every frequency of the model.
+Each region's mesh parameters come from `section`.
+The data do not depend on the frequency, and the same file is read at every frequency of the
+model.
 
-A material group gives the name of its constitutive law as `MaterialConstitutive_<index>`.
-It gives the properties of its material as lists by group, and the writer writes them as
-the model stores them. The native file of the law, under `getdp/constitutive`, evaluates the
-admittivity ``\\hat{y}`` \\[S/m\\] of the group from them, the temperature of the problem and
-the frequency.
+A material group gives the name of its constitutive relation as
+`MaterialConstitutive~{<index from 0>}`. It gives the properties of its material as lists by
+group, and the writer writes them as the model stores them. The native file of the relation,
+under `getdp/constitutive`, evaluates the admittivity ``\\hat{y}`` \\[S/m\\] of the group
+from them, the temperature of the problem and the frequency.
 
 The data of the air are its conductivity \\[S/m\\], its relative permittivity and its
 relative permeability \\[dimensionless\\]. They come from the first layer of the earth model.
 Coordinates and lengths are in \\[m\\].
 
 The data are the same for every sample of a run. Each process gets the frequency, the
-wavenumbers and the equivalent earth of its sample on its command line. Return `path`.
+wavenumbers and the equivalent earth of its sample on its command line. Return the data, as
+`define` writes them.
 """
 function make_getdp(path::AbstractString, model::FieldModel,
         options::ComputationOptions{GmshBackend})
     system = model.problem.system
     controls = options.overrides
+    materials = model.materials
+    air = first(model.problem.earth.layers).electric
+    data = (; NumTerminals = length(system.terminals), NumCables = length(system.designs),
+        NumMaterialGroups = length(materials), CADGeometryTolerance = 1e-8,
+        # The divisions of each region give ConductorThicknessElements to the native files.
+        Base.structdiff(controls, NamedTuple{(:ConductorThicknessElements,)})...,
+        DomainSizeFactor = options.domain_size_factor,
+        MeshSizeFactor = options.mesh_size_factor, PmlReflection = options.pml_reflection,
+        MaxElements = options.max_elements,
+        FEMCircleSegments = segments(controls.ConductorGeometryTolerance),
+        Eps0 = ε₀, Mu0 = μ₀,
+        CableX = [at.x for at in system.placements],
+        CableY = [at.y for at in system.placements],
+        CableRadius = [far(boundary(design)) for design in system.designs],
+        NumRegions = length(model.regions),
+        Region = map(eachindex(model.regions)) do i
+            (; shape) = model.regions[i]
+            s = section(shape, shape, controls)
+            return (
+                H = s.h, Width = s.width, Divisions = s.divisions, Fraction = s.fraction)
+        end,
+        Cable = [(SizingRegions = [r - 1],)
+                 for r in cumsum([length(regions(design)) for design in system.designs])],
+        AIR_EM = TAGS.air, EARTH_EM = TAGS.earth, AIR_PML = TAGS.air_pml,
+        EARTH_PML = TAGS.earth_pml, PASSIVE_CABLE = TAGS.passive, METAL = TAGS.conductors,
+        CHARGE_EARTH = TAGS.charge_earth, DIRECT_EARTH = TAGS.direct_earth,
+        CHARGE_BOUNDARY = TAGS.charge_boundary, DOMAIN_PML = TAGS.pml,
+        OUTBND_EM = TAGS.outer_boundary, OUTBND_ELE_AIR = TAGS.outer_air_boundary,
+        OUTBND_ELE_REF = TAGS.outer_earth_boundary, INTERFACE_AIR_SOIL = TAGS.interface,
+        INNER_PML_BND = TAGS.pml_inner_boundary, TERMINAL = TAGS.terminal_base + 1,
+        TERMINAL_CONTOUR = TAGS.terminal_contour_base + 1,
+        CABLE_CONTOUR = TAGS.cable_contour_base + 1,
+        MEASUREMENT_LINE = TAGS.measurement_line_base + 1,
+        MATERIAL = TAGS.material_base + 1,
+        Material = [(Constitutive = String(material.constitutive),)
+                    for material in materials],
+        MaterialIsConductor = [material.class === :conductor for material in materials],
+        MaterialSigma = [material.σ for material in materials],
+        MaterialEpsR = [material.εr for material in materials],
+        MaterialMuR = [material.μr for material in materials],
+        MaterialT0 = [material.T0 for material in materials],
+        MaterialAlpha = [material.α for material in materials],
+        MaterialTanDelta = [material.tanδ for material in materials],
+        Temperature = model.problem.temperature, AirSigma = inv(air.ρ),
+        AirEpsR = air.εᵣ, AirMuR = air.μᵣ, Xcenter = model.center)
     open(joinpath(path, "input", "model_data.pro"), "w") do io
         println(io, "// Resolved LineCableModels FEM inputs; solver logic lives in getdp/*.pro")
-        for (name, number) in (("NumTerminals", length(model.label)),
-            ("NumCables", length(system.designs)),
-            ("NumMaterialRegions", length(model.materials)),
-            ("CADGeometryTolerance", 1e-8))
-            println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
-        end
-        # The divisions of each region give ConductorThicknessElements to the native files.
-        for (name, number) in pairs(Base.structdiff(controls,
-            NamedTuple{(:ConductorThicknessElements,)}))
-            println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
-        end
-        for (name, number) in (("DomainSizeFactor", options.domain_size_factor),
-            ("MeshSizeFactor", options.mesh_size_factor),
-            ("PmlReflection", options.pml_reflection),
-            ("MaxElements", options.max_elements),
-            ("FEMCircleSegments", segments(controls.ConductorGeometryTolerance)),
-            ("Eps0", ε₀), ("Mu0", μ₀))
-            println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
-        end
-        radii = [support(design.outer) for design in system.designs]
-        for (name, entries) in (("CableX", [at.x for at in system.placements]),
-            ("CableY", [at.y for at in system.placements]), ("CableRadius", radii))
-            numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-            println(io, name, "() = {", join(numbers, ", "), "};")
-        end
-        println(io, "NumPhysicalRegions = ", @sprintf("%.17g", length(system.regions)), ";")
-        for i in eachindex(system.regions)
-            s = section(model, i, controls)
-            println(io, "RegionAnnularPassive~{", i - 1, "} = ", Int(model.layer[i]), ";")
-            for (name, number) in (("RegionTarget", s.target), ("RegionWidth", s.width),
-                ("RegionDivisions", s.divisions), ("RegionFraction", s.fraction))
-                println(
-                    io, name, "~{", i - 1, "} = ", @sprintf("%.17g", Float64(number)), ";")
-            end
-        end
-        offset = 0
-        for (k, design) in enumerate(system.designs)
-            offset += length(design.regions)
-            println(io, "CableSizingRegions~{", k - 1, "}() = {", offset - 1, "};")
-        end
-        sampling_tag = ("VOLTAGE_SAMPLING_NODES", TAGS.sampling_nodes)
-        for (name, tag) in (("AIR_EM", TAGS.air), ("EARTH_EM", TAGS.earth),
-            ("AIR_PML", TAGS.air_pml), ("EARTH_PML", TAGS.earth_pml),
-            ("DOMAIN_PML", TAGS.pml), ("OUTBND_EM", TAGS.outer_boundary),
-            ("OUTBND_ELE_AIR", TAGS.outer_air_boundary),
-            ("OUTBND_ELE_REF", TAGS.outer_earth_boundary),
-            ("INTERFACE_AIR_SOIL", TAGS.interface),
-            ("INNER_PML_BND", TAGS.pml_inner_boundary),
-            ("TERMINAL", TAGS.terminal_base + 1),
-            ("TERMINAL_CONTOUR", TAGS.terminal_contour_base + 1),
-            sampling_tag,
-            ("MEASUREMENT_LINE", TAGS.measurement_line_base + 1))
-            println(io, name, " = ", @sprintf("%.17g", tag), ";")
-        end
-        for (name, key) in (("MaterialRegionTags", :tag),
-            ("MaterialIsConductor", :conductor), ("MaterialSigma", :σ),
-            ("MaterialEpsR", :εr), ("MaterialMuR", :μr), ("MaterialT0", :T0),
-            ("MaterialAlpha", :α), ("MaterialTanDelta", :tanδ))
-            numbers = [@sprintf("%.17g", Float64(material[key]))
-                       for material in model.materials]
-            println(io, name, "() = {", join(numbers, ", "), "};")
-        end
-        for (i, material) in enumerate(model.materials)
-            println(io, "MaterialConstitutive_", i, " = \"", material.constitutive, "\";")
-        end
-        println(io, "Temperature = ",
-            @sprintf("%.17g", Float64(model.problem.temperature)), ";")
-        air = first(model.problem.earth.layers)
-        for (name, number) in (("AirSigma", inv(air.rho)), ("AirEpsR", air.eps_r),
-            ("AirMuR", air.mu_r), ("Xcenter", model.center))
-            println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
-        end
-        return
+        define(io, "", data)
     end
-    return path
+    return data
 end
 
 """
@@ -160,7 +188,7 @@ $(TYPEDSIGNATURES)
 Apply `f` to the run directory of the computation of `model`. Set up its processes with
 `setup_process`, which takes the Gmsh session. Write the inputs of every process under
 `input/`: the model data with `make_getdp`, then the geometry of the cross-section with
-`make_mesh`. Apply `f` in that session and restore the session after.
+`make_geometry`. Apply `f` in that session and restore the session after.
 
 After `f` returns, write the combined rows of every sample to `results/Z.tsv` and
 `results/P.tsv`, and those of the derivatives, where the directory has them, to
@@ -183,7 +211,7 @@ function directory(f, model::FieldModel, options::ComputationOptions{GmshBackend
     local value
     try
         make_getdp(path, model, options)
-        make_mesh(path, model, options)
+        make_geometry(path, model, options)
         value = f(path)
         jobs = readdir(joinpath(path, "results", "jobs"))
         header = "sample_index\tfrequency_hz\tresponse_terminal\tbasis_terminal\treal\timaginary"
@@ -225,9 +253,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Mesh `samples` of `model` on the run directory at `path`, with at most `options.workers`
-Gmsh processes at once. Check each mesh and add its voltage sampling nodes in the Gmsh
-session of the caller. Leave each mesh under `mesh/` and its log under `logs/`.
+Mesh `samples` on the run directory at `path`, with at most `options.workers` Gmsh
+processes at once. Leave each mesh under `mesh/` and its log under `logs/`.
 
 A sample has the frequency `f` \\[Hz\\], the longitudinal wavenumber `Γ` \\[1/m\\] and the
 equivalent earth `earth` of the frequency. It also has the transverse wavenumbers `κ`
@@ -242,7 +269,6 @@ call on the directory continues the count.
 # Arguments
 
 - `path`: the run directory of the computation.
-- `model`: field model with the problem and the materials.
 - `samples`: the samples to mesh.
 - `options`: mesh, verbosity and concurrency controls.
 
@@ -261,24 +287,24 @@ call on the directory continues the count.
   matched layer for an earth whose conductivity is negative.
 - Throws `DomainError` when the native files refuse the mesh of a sample, whose estimate of
   elements exceeds `options.max_elements`. Gmsh then does not write the mesh.
-- Throws `ErrorException` for a failed process or mesh check. The error gives the frequency,
-  run directory, log path, and last twenty log lines.
+- Throws `ErrorException` for a failed process. The error gives the frequency, run
+  directory, log path, and last twenty log lines.
 - Rethrows `InterruptException` after all processes stop.
 """
-function run_gmsh(path::AbstractString, model::FieldModel, samples,
-        options::ComputationOptions{GmshBackend})
+function run_gmsh(path::AbstractString, samples, options::ComputationOptions{GmshBackend})
     # Each sample of an earlier call on the directory left its mesh, so the count of the
     # meshes labels the next one.
     labels = length(readdir(joinpath(path, "mesh"))) .+ eachindex(samples)
     meshes = map(labels, samples) do k, sample
-        σ = inv(sample.earth.rho)
+        earth = last(sample.media)
+        σ = inv(earth.ρ)
         isfinite(σ) && σ >= 0 || throw(DomainError(σ,
             "earth conductivity must be finite and at least zero at frequency $(sample.f) Hz"))
         all(isfinite, sample.κ) ||
             throw(DomainError(sample.κ, "the transverse wavenumbers must be finite"))
         numbers = Pair{String, Float64}["SampleIndex" => k, "FrequencyHz" => sample.f,
         "GammaRe" => real(sample.Γ), "GammaIm" => imag(sample.Γ), "EarthSigma" => σ,
-        "EarthEpsR" => sample.earth.eps_r, "EarthMuR" => sample.earth.mu_r]
+        "EarthEpsR" => earth.εᵣ, "EarthMuR" => earth.μᵣ]
         # A sample without transverse wavenumbers has no medium to give.
         for (medium, κ) in enumerate(sample.κ),
             (name, part) in (("KappaRe", real), ("KappaIm", imag))
@@ -309,14 +335,6 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
         isfile(msh) || throw(DomainError(sample.Γ,
             "$message: the native files estimate more than max_elements = " *
             "$(options.max_elements) elements for its mesh, log $log"))
-        try
-            validate(msh, model)
-            voltage_nodes!(msh, model)
-        catch exception
-            exception isa InterruptException && rethrow()
-            tail = join(last(readlines(log), 20), '\n')
-            error("$message, log $log\n" * sprint(showerror, exception) * "\n$tail")
-        end
         mv(msh, joinpath(path, "mesh", mesh.stem * ".msh"))
     end
     return meshes
@@ -400,11 +418,12 @@ $(TYPEDSIGNATURES)
 Fill `primitives` with the matrices of the samples of `meshes`, read from the job files
 under `results/jobs/` of the run directory at `path`. The caller gives the destinations, and
 each key reads the file of its matrix: `Z`, `P`, and the derivatives `∂Z` and `∂P` from the
-files `dZ` and `dP`. Check each basis completion row and every response row for indices,
-finite values, and the frequency of the sample within `16eps(T)` relative tolerance.
+files `dZ` and `dP`. A row of a file contains the sample, its frequency, the response and
+basis terminals, and the real and imaginary parts of the entry.
 
 Report the earth domain ceiling and exact transverse cutoff from the native PML row of each
-sample as warnings. Warn also of a layer meshed with fewer intervals than its design asks.
+sample as warnings. Warn also of an absorbing layer meshed with fewer intervals than were
+computed for it.
 Under the control `MumpsErrorAnalysis`, warn of a solve whose backward error in the log of
 the solver exceeds `MumpsBackwardErrorTolerance`.
 
@@ -415,13 +434,12 @@ transverse wavenumbers writes their files. The native files evaluate
 ```math
 \\frac{\\partial P_{ij}}{\\partial\\Gamma^2} = P_{ij}', \\qquad
 \\frac{\\partial Z_{ij}}{\\partial\\Gamma^2} =
-    K_{ij}' - \\frac{V_i}{I_j} + P_{ij} + \\Gamma^2 P_{ij}',
+    K_{ij}' + P_{ij} + \\Gamma^2 P_{ij}',
 ```
 
-where ``I_j`` is the current of basis ``j`` \\[A\\] and ``V_i`` is the floating potential of
-terminal ``i`` divided by ``\\Gamma`` \\[V·m\\]. A prime denotes a quantity evaluated with
-the derivative of the solution of basis ``j`` in ``\\Gamma^2``. ``K_{ij}`` is the
-longitudinal drive \\[Ω/m\\], with ``Z_{ij} = K_{ij} + \\Gamma^2 P_{ij}``.
+where a prime denotes a quantity evaluated with the derivative of the solution of basis ``j``
+in ``\\Gamma^2``. ``K_{ij}`` is the longitudinal drive \\[Ω/m\\], with
+``Z_{ij} = K_{ij} + \\Gamma^2 P_{ij}``.
 
 # Arguments
 
@@ -429,7 +447,7 @@ longitudinal drive \\[Ω/m\\], with ``Z_{ij} = K_{ij} + \\Gamma^2 P_{ij}``.
   sample. `Z` is the series impedance \\[Ω/m\\] and `P` the potential coefficient \\[Ω·m\\].
   `∂Z` \\[Ω·m\\] and `∂P` \\[Ω·m³\\] are their derivatives.
 - `path`: the run directory of the computation.
-- `model`: field model with the terminal labels.
+- `model`: field model with the terminals.
 - `meshes`: the meshes that `run_gmsh` returned, which `run_getdp` solved.
 - `options`: the native solver controls.
 
@@ -439,95 +457,36 @@ longitudinal drive \\[Ω/m\\], with ``Z_{ij} = K_{ij} + \\Gamma^2 P_{ij}``.
 
 # Errors
 
-- Throws `ErrorException` for an absent file or malformed row.
-- Throws `ErrorException` for inconsistent indices or frequency, or duplicate responses.
+- Throws `SystemError` for an absent file and `ArgumentError` for a value that is not a
+  number.
 - Throws `DomainError` for a nonfinite value of a matrix. The run did not solve the
   finite-element problem at its wavenumbers.
-
-The error identifies the file and the failed check.
+- Throws `ErrorException` for a table that has not one row per terminal.
 """
-function post_process!(primitives, path::AbstractString, model::FieldModel{T}, meshes,
-        options::ComputationOptions{GmshBackend}) where {T}
-    n = length(model.label)
+function post_process!(primitives, path::AbstractString, model::FieldModel, meshes,
+        options::ComputationOptions{GmshBackend})
+    n = length(model.problem.system.terminals)
     controls = options.overrides
+    jobs = joinpath(path, "results", "jobs")
     for (i, mesh) in enumerate(meshes)
-        k = mesh.k
         frequency = mesh.f
-        for basis in 1:n
-            stem = @sprintf("getdp-s%04d-b%04d", k, basis)
-            file = joinpath(path, "results", "jobs", stem * ".done")
-            isfile(file) || error("$file: completion file is missing")
-            lines = readlines(file)
-            length(lines) == 1 || error("$file: expected one completion row")
-            parts = split(only(lines), '\t'; keepempty = true)
-            length(parts) == 4 || error("$file: completion row must have four columns")
-            entries = Float64[]
-            for part in parts
-                number = tryparse(Float64, part)
-                number === nothing && error("$file: malformed completion value: $part")
-                isfinite(number) || error("$file: nonfinite completion value: $part")
-                push!(entries, number)
+        for basis in 1:n, (key, primitive) in pairs(primitives)
+
+            name = replace(String(key), "∂" => "d")
+            file = joinpath(jobs, @sprintf("getdp-s%04d-b%04d-%s.tsv", mesh.k, basis, name))
+            rows = 0
+            for line in eachline(file)
+                _, _, response, _, x, y = parse.(Float64, split(line, '\t'))
+                value = complex(x, y)
+                isfinite(value) || throw(DomainError(value,
+                    "$file: the run did not solve the finite-element problem"))
+                primitive[Int(response), basis, i] = value
+                rows += 1
             end
-            entries[1] == k || error("$file: completion frequency index does not match $k")
-            isapprox(T(entries[2]), frequency; rtol = 16eps(T), atol = zero(T)) ||
-                error("$file: completion frequency does not match $frequency Hz")
-            entries[3] == basis || error("$file: completion basis does not match $basis")
-            entries[4] == n || error("$file: completion terminal count does not match $n")
-            for (key, target) in pairs(primitives)
-                name = replace(String(key), "∂" => "d")
-                file = joinpath(path, "results", "jobs", stem * "-$name.tsv")
-                isfile(file) || error("$file: matrix file is missing")
-                lines = readlines(file)
-                length(lines) == n || error("$file: expected $n response rows")
-                seen = falses(n)
-                for (index, line) in enumerate(lines)
-                    parts = split(line, '\t'; keepempty = true)
-                    length(parts) == 6 || error("$file: row $index must have six columns")
-                    entries = Float64[]
-                    for part in parts
-                        number = tryparse(Float64, part)
-                        number === nothing && error("$file: malformed value in row $index")
-                        isfinite(number) || throw(DomainError(number,
-                            "$file: nonfinite value in row $index"))
-                        push!(entries, number)
-                    end
-                    entries[1] == k ||
-                        error("$file: frequency index in row $index must be $k")
-                    isapprox(T(entries[2]), frequency; rtol = 16eps(T), atol = zero(T)) ||
-                        error("$file: frequency in row $index does not match $frequency Hz")
-                    entries[3] in 1:n ||
-                        error("$file: response in row $index is out of range")
-                    response = Int(entries[3])
-                    seen[response] &&
-                        error("$file: duplicate response $response in row $index")
-                    entries[4] == basis ||
-                        error("$file: basis in row $index must be $basis")
-                    real_part = T(entries[5])
-                    imaginary_part = T(entries[6])
-                    isfinite(real_part) && isfinite(imaginary_part) ||
-                        error("$file: converted value in row $index is nonfinite")
-                    target[response, basis, i] = complex(real_part, imaginary_part)
-                    seen[response] = true
-                end
-                all(seen) || error("$file: one or more response terminals are missing")
-            end
+            rows == n || error("$file: $rows rows for $n terminals")
         end
-        file = joinpath(path, "results", "jobs", @sprintf("pml-s%04d.tsv", k))
-        isfile(file) || error("$file: PML file is missing")
-        lines = readlines(file)
-        length(lines) == 1 || error("$file: expected one PML row")
-        parts = split(only(lines), '\t'; keepempty = true)
-        length(parts) == 11 || error("$file: PML row must have 11 columns")
-        entries = Float64[]
-        for part in parts
-            number = tryparse(Float64, part)
-            number === nothing && error("$file: malformed PML value: $part")
-            isfinite(number) || error("$file: nonfinite PML value: $part")
-            push!(entries, number)
-        end
-        entries[1] == k || error("$file: PML frequency index does not match $k")
-        isapprox(T(entries[2]), frequency; rtol = 16eps(T), atol = zero(T)) ||
-            error("$file: PML frequency does not match $frequency Hz")
+        file = joinpath(jobs, @sprintf("pml-s%04d.tsv", mesh.k))
+        entries = parse.(Float64, split(readline(file), '\t'))
         if !iszero(entries[8])
             @warn "earth too resistive for FEM domain sizing; results not qualified" frequency_hz=frequency
         end
@@ -536,7 +495,7 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
         end
         asked, meshed = entries[9:11], entries[5:7]
         if any(asked .> meshed)
-            @warn "PML layer meshed with fewer intervals than its design asks; result retained" frequency_hz=frequency (
+            @warn "PML layer meshed with fewer intervals than were computed for it; result retained" frequency_hz=frequency (
                 layer => (asked = asked[direction], meshed = meshed[direction])
             for (direction, layer) in enumerate((:side, :top, :bottom))
             if asked[direction] > meshed[direction])...
@@ -562,9 +521,9 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
                     continue
                 end
                 backward_error = omega1 + omega2
-                target = controls.MumpsBackwardErrorTolerance
-                if !isfinite(backward_error) || backward_error > target
-                    @warn "MUMPS backward-error target not met; result retained" frequency_hz=frequency basis backward_error target log=log_path
+                if !isfinite(backward_error) ||
+                   backward_error > controls.MumpsBackwardErrorTolerance
+                    @warn "MUMPS backward error above MumpsBackwardErrorTolerance; result retained" frequency_hz=frequency basis backward_error tolerance=controls.MumpsBackwardErrorTolerance log=log_path
                 end
             end
         end

@@ -9,9 +9,9 @@ module SemiconAdmittance
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults
 using ...Commons: FormulationOptions
-using ..Engine: AbstractSemiconAdmittance
+using ..Engine: AbstractFormula
 using ..Engine: ε₀
-using ...Materials: Material
+using ...Materials: Electric
 
 export Formula, FORMULAS
 
@@ -21,13 +21,13 @@ const FORMULAS = (:lossless, :lossy)
 """
 $(TYPEDEF)
 
-Represent an admittivity law for a semicon layer.
+Represent an admittivity relation for a semicon layer.
 Its options form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula
 identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractSemiconAdmittance
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}
@@ -57,12 +57,6 @@ Build the formula named by `ID` with its declared defaults and supplied options.
 - Throws `ArgumentError` for an unknown identifier or option.
 """
 Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID}; kw...))
-
-# An identifier without a formula has no defaults.
-function defaults(::Type{Formula{ID}}) where {ID}
-    throw(ArgumentError(
-        "unknown semicon-admittance formula :$ID; the formulas are $FORMULAS"))
-end
 
 include("lossless.jl")
 include("lossy.jl")

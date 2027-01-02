@@ -1,129 +1,251 @@
 """
 $(TYPEDSIGNATURES)
 
-Return the geometric mean distance of `A` and `B` in \\[m\\].
-The closed forms for [`Circular`](@ref) and [`Tubular`](@ref) follow Maxwell,
-§692 [maxwell1881treatise](@cite). For a disk of radius ``r`` and an annulus
-of inner radius ``a`` and outer radius ``b``, their own terms are
-
-```math
-\\log g_\\mathrm{disk} = \\log r - \\frac14,\\qquad
-\\log g_\\mathrm{annulus} = \\log b -
-\\left[\\frac{a^4\\log(b/a)}{(b^2-a^2)^2}-\\frac{3a^2-b^2}{4(b^2-a^2)}\\right].
-```
-
-For ``s = (b-a)/(b+a)`` with `nominal(s) ≤ 1/3`, the annulus term is computed by the
-equivalent series:
-
-```math
-\\delta = \\log b - \\log g = \\frac18 \\sum_{n=3}^{\\infty} c_n s^{n-2},
-\\qquad c_3 = \\frac{16}{3},
-```
-
-```math
-c_n = \\begin{cases}
--4\\left(\\frac{1}{n-1}+\\frac{1}{n-3}\\right), & n \\ge 4 \\text{ even}, \\\\
-\\frac{1}{n}+\\frac{6}{n-2}+\\frac{1}{n-4}, & n \\ge 5 \\text{ odd}.
-\\end{cases}
-```
-
-The partial sum `δ` accumulates terms ``\\delta_n = c_n s_n/8``, with ``s_n = s^{n-2}``.
-After `abs(nominal(δ_n)) < eps(nominal(δ))`, summation includes two further terms.
-[`gmd`](@ref) evaluates the closed form for larger `nominal(s)`.
-
-For an annulus and any region contained in its hole,
-
-```math
-\\log g = \\frac{b^2\\log b-a^2\\log a}{b^2-a^2}-\\frac12.
-```
-
-For two disjoint disks or annuli, ``g`` is the distance between their centers.
-Radii and distances are in \\[m\\]. The own terms are used for coincident regions.
-The disk expression also holds for an annulus with zero inner radius.
-For other pairs, [`gmd`](@ref) evaluates the two contours.
+Return what [`LogEnergyIntegral`](@ref) reads of the shape `S` for all its pairs: of a
+[`Circular`](@ref) or a [`Tubular`](@ref) region, its center `o` and its outer radius `b`, and
+of any other shape, the data of its contour.
 """
-function gmd(A::Union{Tubular, Circular}, B::Union{Tubular, Circular})
-    a, b = r_in(A), r_ex(A)
-    ai, bi = r_in(B), r_ex(B)
-    d=hypot(A.at.x-B.at.x, A.at.y-B.at.y)
-    tol=tolerance(max(nominal(b), nominal(bi)))
-    if nominal(d)<=tol && abs(nominal(a-ai))<=tol && abs(nominal(b-bi))<=tol
-        if iszero(nominal(a))
-            r = b
-            return exp(log(r)-1/4)
-        end
-        s = (b - a) / (b + a)
-        if nominal(s) <= 1 / 3
-            s_n = s
-            δ_n = (2 / 3) * s_n
-            δ = δ_n
-            n = 3
-            remaining = -1
-            while remaining != 0
-                n += 1
-                s_n *= s
-                c_n = iseven(n) ? -4 * (1 / (n - 1) + 1 / (n - 3)) :
-                      1 / n + 6 / (n - 2) + 1 / (n - 4)
-                δ_n = (c_n / 8) * s_n
-                δ += δ_n
-                if remaining < 0 && abs(nominal(δ_n)) < eps(nominal(δ))
-                    remaining = 2
-                elseif remaining >= 0
-                    remaining -= 1
-                end
-            end
-            return exp(log(b) - δ)
-        end
-        return exp(log(b)-(a^4/(b^2-a^2)^2*log(b/a)-(3a^2-b^2)/(4*(b^2-a^2))))
-    elseif nominal(d+bi)<=nominal(a)+tol
-        return exp((b^2*log(b)-a^2*log(a))/(b^2-a^2)-1/2)
-    elseif nominal(d+b)<=nominal(ai)+tol
-        return exp((bi^2*log(bi)-ai^2*log(ai))/(bi^2-ai^2)-1/2)
-    elseif nominal(d)>=nominal(b+bi)-tol
-        return d
-    end
-    gmd(Contour(A), Contour(B))
+function initialize_buffers(::Type{LogEnergyIntegral}, S::Union{Circular, Tubular}, section)
+    return (o = S.at(0), b = r_ex(S))
 end
-function gmd(A::Union{Tubular, Circular}, B::AbstractShape)
-    a, b = r_in(A), r_ex(A)
-    D = Contour(B)
-    iszero(nominal(a)) && return gmd(Contour(A), D)
-    center=(nominal(A.at.x), nominal(A.at.y))
-    far=maximum(D.outer) do curve
-        outline=map(nominal, curve)
-        hypot((outline(apsides(outline, center).far) .- center)...)
-    end
-    if far<=nominal(a)+tolerance(nominal(b))
-        return exp((b^2*log(b)-a^2*log(a))/(b^2-a^2)-1/2)
-    end
-    gmd(Contour(A), D)
+
+function initialize_buffers(::Type{LogEnergyIntegral}, S::AbstractShape, section)
+    return initialize_buffers(LogEnergyIntegral, Contour(S), section)
 end
-gmd(A::AbstractShape, B::Union{Tubular, Circular}) = gmd(B, A)
-gmd(A::AbstractShape, B::AbstractShape) = gmd(Contour(A), Contour(B))
+
+"""
+    integrate(integral::LogEnergyIntegral, section, buffers)
+
+Return the logarithmic energy of a point and a round region, in closed form, by Maxwell,
+§692 [maxwell1881treatise](@cite), from the distance ``r`` of the point from the center
+\\[m\\]. For an annulus of inner radius ``a`` and outer radius ``b``, ``-I`` is ``\\log r``
+outside, constant in the hole,
+
+```math
+-I = \\log b - \\frac12 + \\frac{a^2}{b^2-a^2}\\log\\frac{b}{a},
+```
+
+and in the wall the sum of the part within ``r``, which acts as its center, and the part
+beyond, in whose hole the point lies. A disk, or a tube without bore, has
+``-I = \\log b + (r^2/b^2 - 1)/2`` within it.
+"""
+function integrate(I::LogEnergyIntegral{<:Complex, <:Circular}, section, buffers)
+    A = I.B
+    b, r² = A.r, abs2(I.A - A.at(0))
+    return -(nominal(r²) >= nominal(b^2) ? log(r²) / 2 : log(b) + (r² / b^2 - 1) / 2)
+end
+
+function integrate(I::LogEnergyIntegral{<:Complex, <:Tubular}, section, buffers)
+    A = I.B
+    a, b, r² = A.ri, A.ro, abs2(I.A - A.at(0))
+    nominal(r²) >= nominal(b^2) && return -log(r²) / 2
+    iszero(nominal(a)) && return -(log(b) + (r² / b^2 - 1) / 2)
+    nominal(r²) <= nominal(a^2) &&
+        return -(log(b) - 1 / 2 + a^2 * log1p((b - a) / a) / ((b - a) * (b + a)))
+    return -(log(b) + (a^2 * log1p((b^2 - r²) / r²) - (b^2 - r²)) / (2(b - a) * (b + a)))
+end
+
+"""
+    integrate(integral::LogEnergyIntegral, Val(:gauss), section, buffers)
+
+Return the term of a round region and a curve. The potential ``U`` of the region's unit
+measure is radial about its center ``o``, and ``\\operatorname{div}((x-o)F) = U`` for
+
+```math
+F(r) = \\frac{U(r)}{2} + \\frac{Q(r)}{2r^2},\\qquad Q(r)=\\int_0^r t\\,m(t)\\,dt,
+```
+
+with ``m(t)`` the share of the region within ``t``: ``F`` is bounded, and ``F(0)=U(0)/2``.
+The term of the curve is ``∫F\\,\\operatorname{Im}(\\overline{(x-o)}\\,dx)``, by the rule graded
+toward the point of the curve nearest ``o``, on each part of the curve between its crossings
+of the circles ``r=a`` and ``r=b``, where the second derivative of ``F`` jumps. A crossing
+within the tolerance of an end, or of the crossing before it, is that point.
+
+For a contour, it is the sum of the terms of its pieces over its area.
+"""
+function integrate(I::LogEnergyIntegral{<:Union{Circular, Tubular}, <:Curve},
+        method::Val{:gauss}, section, buffers)
+    A, c = I.A, I.B
+    o, a, b = A.at(0), r_in(A), r_ex(A)
+    function F(x, dx)
+        z = x - o
+        r² = abs2(z)
+        ρ² = min(r², b^2)
+        Q = (max(ρ², a^2) - a^2)^2 / (4(b - a) * (b + a)) + (r² - ρ²) / 2
+        return (integrate(LogEnergyIntegral(x, A), section, A) / 2 +
+                (iszero(nominal(r²)) ? zero(Q) : Q / (2r²))) * imag(conj(z) * dx)
+    end
+    n, m = map(nominal, c), nominal(o)
+    p = apsides(n, m)
+    near, far = abs(n(p.near) - m), abs(n(p.far) - m)
+    any(r -> near < r < far, (nominal(a), nominal(b))) ||
+        return integrate(F, c, p.near, section)
+    tol = tolerance(nominal(b))
+    t = meets(c, Contour(A), tol)
+    cuts = [zero(eltype(t))]
+    for s in t
+        nominal(min(abs(c(s) - c(last(cuts))), abs(c(s) - c(1)))) > tol && push!(cuts, s)
+    end
+    push!(cuts, one(eltype(t)))
+    return sum(integrate(F, q, apsides(map(nominal, q), m).near, section)
+    for q in (c(cuts[k], cuts[k + 1]) for k in 1:(length(cuts) - 1)))
+end
+
+function integrate(I::LogEnergyIntegral{<:Union{Circular, Tubular}, <:Contour},
+        method::Val{:gauss}, section, (A, b))
+    s = zero(promote_type(eltype(I.A), eltype(I.B)))
+    for q in b.pieces
+        s += integrate(LogEnergyIntegral(I.A, q), method, section, nothing)::typeof(s)
+    end
+    return s / b.A
+end
+
+"""
+    integrate(integral::LogEnergyIntegral, section, buffers)
+
+Return the logarithmic energy of two shapes. A round region keeps its closed forms, and any
+other shape is its contour. Of two round regions, the same region gives its own term,
+``\\log b - δ``. When one lies outside the other's disc, or in its hole, the other acts as its
+center. Else the term is that of one against the other's contour.
+"""
+function integrate(I::LogEnergyIntegral{<:Union{Circular, Tubular}, <:AbstractShape},
+        section, (A, b))
+    return integrate(LogEnergyIntegral(I.A, b.C), Val(:gauss), section, (A, b))
+end
+
+function integrate(I::LogEnergyIntegral{<:AbstractShape, <:Union{Circular, Tubular}},
+        section, (a, B))
+    return integrate(LogEnergyIntegral(I.B, I.A), section, (B, a))
+end
+
+function integrate(I::LogEnergyIntegral{<:AbstractShape, <:AbstractShape}, section, (a, b))
+    return integrate(LogEnergyIntegral(a.C, b.C), section, (a, b))
+end
+
+function integrate(
+        I::LogEnergyIntegral{<:Union{Tubular, Circular}, <:Union{Tubular, Circular}},
+        section, (p, q))
+    A, B = I.A, I.B
+    # Discs that lie apart act as their centers.
+    r² = abs2(p.o - q.o)
+    nominal(r²) >= nominal(p.b + q.b)^2 && return -log(r²) / 2
+    A === B && return δ(A) - log(r_ex(A))
+    cA, cB = A.at(0), B.at(0)
+    d = abs(cA - cB)
+    tol = tolerance(max(nominal(r_ex(A)), nominal(r_ex(B))))
+    (nominal(d) >= nominal(r_ex(A) + r_ex(B)) - tol ||
+     nominal(d + r_ex(A)) <= nominal(r_in(B)) + tol) &&
+        return integrate(LogEnergyIntegral(cA, B), section, B)
+    nominal(d + r_ex(B)) <= nominal(r_in(A)) + tol &&
+        return integrate(LogEnergyIntegral(cB, A), section, A)
+    C = Contour(B)
+    return integrate(LogEnergyIntegral(A, C), Val(:gauss), section,
+        (A, initialize_buffers(LogEnergyIntegral, C, section)))
+end
+
+"""
+    integrate(integral::LogEnergyIntegral, section, buffers)
+
+Return the logarithmic energy of a rectangle of sides ``w`` and ``h`` \\[m\\] with itself,
+by Maxwell, §692 (6) [maxwell1881treatise](@cite):
+
+```math
+-I = \\log\\sqrt{w^2+h^2} - \\frac{w^2}{12h^2}\\log\\Bigl(1+\\frac{h^2}{w^2}\\Bigr)
+- \\frac{h^2}{12w^2}\\log\\Bigl(1+\\frac{w^2}{h^2}\\Bigr) + \\frac{2w}{3h}\\arctan\\frac{h}{w}
++ \\frac{2h}{3w}\\arctan\\frac{w}{h} - \\frac{25}{12},
+```
+
+each logarithm of one plus a ratio taken by `log1p`, to full precision for a thin
+rectangle. Of two rectangles, the term is that of their contours.
+"""
+function integrate(I::LogEnergyIntegral{<:Rectangular, <:Rectangular}, section, (a, b))
+    I.A === I.B || return integrate(LogEnergyIntegral(a.C, b.C), section, (a, b))
+    w, h = I.A.w, I.A.h
+    return -(log(hypot(w, h)) - w^2 / (12h^2) * log1p(h^2 / w^2) -
+             h^2 / (12w^2) * log1p(w^2 / h^2) + 2w / (3h) * atan(h / w) +
+             2h / (3w) * atan(w / h) - 25 // 12)
+end
+
+"""
+    integrate(integral::LogEnergyIntegral, section, (P, w, b))
+
+Return the sum over the pairs of the cross-sections ``S_i`` of one conductor, each with its
+part ``w_i`` of the current,
+
+```math
+\\sum_{i<j} w_i w_j (b - \\log \\operatorname{gmd}(S_i,S_j)),
+```
+
+where `P[i]` is the data of ``S_i`` for all its pairs and `b` the logarithm of a
+radius near their distances.
+"""
+function integrate(I::LogEnergyIntegral{<:AbstractVector, <:AbstractVector}, section,
+        (P, w, b))
+    S = I.A
+    s = zero(b)
+    for i in eachindex(S), j in (i + 1):lastindex(S)
+
+        s += w[i] * w[j] *
+             (b +
+              integrate(LogEnergyIntegral(S[i], S[j]), section, (P[i], P[j]))::typeof(b))
+    end
+    return s
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the internal term ``δ = \\log b - \\log g`` \\[dimensionless\\] of the region `S` with
+itself at unit permeability, ``b`` its outer radius \\[m\\]: by Maxwell, §692
+[maxwell1881treatise](@cite), for an annulus of inner radius ``a``,
+
+```math
+δ = \\frac{a^4\\log(b/a)}{(b^2-a^2)^2}-\\frac{3a^2-b^2}{4(b^2-a^2)},
+```
+
+and ``1/4`` for a disk and for any other cross-section, by the convention of the disk. With
+``s=(b-a)/(b+a)`` and ``\\log(b/a)=2\\operatorname{atanh}s``, the leading power of ``s``
+factors out:
+
+```math
+δ = \\frac{s}{8}\\Bigl(5-4s+s^2+(1-s)^4\\sum_{k\\ge1}\\frac{s^{2k-2}}{2k+1}\\Bigr),
+```
+
+summed for `nominal(s) ≤ 1/3` until the first omitted term, which bounds the tail by
+``s^{2k}/(1-s^2)``, is below the spacing of the floats at one.
+"""
+δ(S::AbstractShape{T}) where {T} = oneunit(T) / 4
+
+function δ(A::Tubular)
+    a, b = A.ri, A.ro
+    iszero(nominal(a)) && return oneunit(b) / 4
+    s = (b - a) / (b + a)
+    nominal(s) <= 1 / 3 ||
+        return a^4 / (b^2 - a^2)^2 * log(b / a) - (3a^2 - b^2) / (4 * (b^2 - a^2))
+    x = s^2
+    p, tail, n = one(s), zero(s), 3
+    while nominal(p) > eps(one(nominal(s))) * (1 - nominal(x))
+        tail += p / n
+        p *= x
+        n += 2
+    end
+    return s * (5 - 4s + s^2 + (1 - s)^4 * tail) / 8
+end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the geometric mean radius ``g`` \\[m\\] of a conductor of cross-section `S` and
 relative permeability `μ` \\[dimensionless\\]. A circle or an annulus of outer radius ``b``
-\\[m\\] has
+\\[m\\] has ``\\log g = \\log b - μδ``, with ``δ`` its internal term. Any other cross-section
+follows the convention of the disk:
 
 ```math
-\\log g = \\log b - \\mu (\\log b - \\log \\operatorname{gmd}(S,S)).
+\\log g = \\log \\operatorname{gmd}(S,S) - (μ - 1)δ,\\qquad δ = \\frac14.
 ```
 
-The difference in parentheses is the internal term of the tube, equal to ``1/4`` for a disk.
-For any other cross-section, the permeability follows the convention of the disk:
-
-```math
-\\log g = \\log \\operatorname{gmd}(S,S) - \\frac{\\mu - 1}{4}.
-```
-
-The radius depends on the cross-section alone, wherever it lies. At ``\\mu = 1`` it is the
+The radius depends on the cross-section alone, wherever it lies. At ``μ = 1`` it is the
 [`gmd`](@ref) of `S` with itself.
 """
-function gmr(S::Union{Circular, Tubular}, μ::Real)
-    b = r_ex(S)
-    return exp(log(b) - μ * (log(b) - log(gmd(S, S))))
-end
-gmr(S::AbstractShape, μ::Real) = exp(log(gmd(S, S)) - (μ - 1) / 4)
+gmr(S::Union{Circular, Tubular}, μ::Real) = exp(log(r_ex(S)) - μ * δ(S))
+gmr(S::AbstractShape, μ::Real) = exp(log(gmd(S, S)) - (μ - 1) * δ(S))

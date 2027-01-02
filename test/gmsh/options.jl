@@ -5,9 +5,11 @@ using LineCableModels.Engine: GmshBackend
 
 @testset "Gmsh computation options" begin
     options = ComputationOptions(GmshBackend, FEM; mesh_size_factor = 2.0)
-    expected = merge(defaults(GmshBackend, FEM), (mesh_size_factor = 2.0,))
-    @test propertynames(options) == keys(expected)
-    @test all(getproperty(options, key) === value for (key, value) in pairs(expected))
+    plain = ComputationOptions(GmshBackend, FEM)
+    @test propertynames(options) == keys(defaults(GmshBackend, FEM))
+    @test options.mesh_size_factor === 2.0
+    @test all(getproperty(options, key) === getproperty(plain, key)
+    for key in propertynames(options) if key != :mesh_size_factor)
     @test_throws ArgumentError ComputationOptions(GmshBackend, FEM; mesh_policy = :reuse)
 
     native = (
@@ -17,7 +19,6 @@ using LineCableModels.Engine: GmshBackend
         PmlSideLayers = 16,
         PmlTopLayers = 16,
         PmlBottomLayers = 16,
-        ExteriorMeshSizeFactor = 1.0,
         InterfaceRefinementFactor = 1.0,
         ConductorGeometryTolerance = 1e-3,
         ConductorSkinDepthElements = 6.0,
@@ -32,9 +33,8 @@ using LineCableModels.Engine: GmshBackend
         PetscPrealloc = 0,
         MumpsErrorAnalysis = 2,
         MumpsRefinementMax = 0,
-        MumpsBackwardErrorTolerance = 1e-9,
-        ThinLayerStrips = 1)
-    @test defaults(GmshBackend, FEM).overrides == native
+        MumpsBackwardErrorTolerance = 1e-9)
+    @test plain.overrides == native
 
     options = ComputationOptions(GmshBackend, FEM; overrides = (PmlSideLayers = 48,))
     @test options.overrides === merge(native, (PmlSideLayers = 48,))
@@ -45,11 +45,13 @@ using LineCableModels.Engine: GmshBackend
         ((PmlSideLayers = 0,), "PmlSideLayers"),
         ((ConductorMeshGrowth = 0.5,), "ConductorMeshGrowth"),
         ((ConductorSkinDepths = Inf,), "ConductorSkinDepths"),
-        ((VolumeQuadrature = 5,), "VolumeQuadrature"))
-        @test_throws ArgumentError ComputationOptions(GmshBackend, FEM; overrides)
+        ((VolumeQuadrature = 5,), "VolumeQuadrature"),
+        ((MumpsOrdering = 5,), "MumpsOrdering"))
+        @test_throws (name == "Foo" ? ArgumentError : DomainError) ComputationOptions(
+            GmshBackend, FEM; overrides)
         @test_throws name ComputationOptions(GmshBackend, FEM; overrides)
     end
-    @test_throws "max_elements must be at least 1" ComputationOptions(GmshBackend, FEM;
+    @test_throws "max_elements must be in 1:" ComputationOptions(GmshBackend, FEM;
         max_elements = 0)
 end
 
@@ -61,8 +63,8 @@ end
     modal = typeof(FEM(; modes = :fan2009))
     @test keys(defaults(GmshBackend, modal)) ==
           (keys(defaults(GmshBackend, FEM))..., loop...)
-    @test defaults(GmshBackend, modal).rtol == 1e-5
-    @test defaults(GmshBackend, modal).max_halvings == 4
+    @test ComputationOptions(GmshBackend, modal).rtol == 1e-5
+    @test ComputationOptions(GmshBackend, modal).max_halvings == 4
     @test ComputationOptions(GmshBackend, modal; trace = true).trace
     @test_throws "unknown options (:max_halvings,)" ComputationOptions(
         GmshBackend, FEM; max_halvings = 3)

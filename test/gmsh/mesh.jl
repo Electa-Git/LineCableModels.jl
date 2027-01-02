@@ -1,5 +1,6 @@
 using Gmsh: gmsh
 using GetDP_jll: GetDP_jll
+using LineCableModels: meshreport
 using LineCableModels.Commons: ComputationOptions
 using LineCableModels.Engine: GmshBackend
 
@@ -22,208 +23,173 @@ using LineCableModels.Engine: GmshBackend
     end
 end
 
+# The mesh of the first frequency of each reference, of three insulated wires touching in
+# trefoil, and of an elliptical duct with a wall of 3 mm. Gmsh's
+# homology does not find a hole, and no element is inverted. Each material covers the area of the shapes of its
+# regions within `ConductorGeometryTolerance`, the relative error of area that the drawing
+# of a curve through points allows. The references were within 2.9e-5 and the wall within
+# 2.4e-4. A wall meshed too coarse was 6.5 % short.
 @testset "Gmsh mesh" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
-    references = Dict(REFERENCES)
+    options = ComputationOptions(GmshBackend, FEM; workers = 4)
+    reference = Dict(REFERENCES)["two_insulated_wires"]
+    R = LineCableModels.BaseGeometry.far(boundary(first(reference.system.designs)))
+    trefoil = build(CableSystem, fill(first(reference.system.designs), 3),
+        [Placement(-R, -1), Placement(R, -1), Placement(0, -1 + sqrt(3) * R)];
+        connections = [[:core => 1], [:core => 2], [:core => 3]],
+        id = "touching_trefoil")
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    bore = Enclosure(
+        :duct, LineCableModels.Elliptic(30e-3, 20e-3),
+        Material(:insulator; electric = (; rho = Inf)),
+        [Terminal(:core, Solid(:core, Circular(0.01), copper))])
+    duct = build(CableDesign, "elliptical-duct-wall", bore,
+        Solid(:wall, offset(bore, 3e-3), Material(:insulator;
+            electric = (; rho = Inf, eps_r = 3))))
+    wall = build(CableSystem, [duct], [Placement(0, -1)];
+        connections = [[:core => 1]], id = "elliptical-duct-wall")
+    problems = [[case => LineParametersProblem(reference.system, reference.earth;
+                     temperature = reference.temperature, frequencies = reference.frequencies[1:1])
+                 for (case, reference) in REFERENCES];
+                "touching_trefoil" => LineParametersProblem(trefoil, reference.earth;
+                    temperature = reference.temperature, frequencies = reference.frequencies[1:1]);
+                "elliptical-duct-wall" => LineParametersProblem(
+                    wall, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
+                    frequencies = [0.1])]
     mktempdir() do folder
         cd(folder) do
-            # A computation at one frequency keeps its run, with the mesh of its sample.
-            runs = Dict(map(("two_bare_wires", "two_insulated_wires",
-                "three_insulated_sectors")) do case
-                reference = references[case]
-                problem = LineParametersProblem(reference.system, reference.earth;
-                    temperature = reference.temperature,
-                    frequencies = reference.frequencies[1:1])
-                compute(problem, FEM(); workers = 2, keep_run_directory = true)
-                run = only(readdir(
-                    joinpath(folder, ".linecablemodels", "fem", problem.system.id);
-                    join = true))
-                return case => (model = extension.FieldModel(problem, FEM()), run,
-                    path = joinpath(run, "mesh", "sample-0001.msh"))
-            end)
-            gmsh.initialize(String[], false, false)
-            try
-                @testset "$case" for (case, (; model, run, path)) in runs
-                    @test "FEMCircleSegments = 96;" in readlines(joinpath(run, "input", "model_data.pro"))
-                    @test extension.validate(path, model) == path
-                    gmsh.model.add("mesh-counts")
-                    gmsh.merge(path)
-                    @test (0, 9002) in gmsh.model.getPhysicalGroups(0)
+            tolerance = options.overrides.ConductorGeometryTolerance
+            @testset "$case" for (case, problem) in problems
+                formulation = FEM()
+                model = extension.FieldModel(problem, formulation)
+                f = only(problem.frequencies)
+                sample = (; f,
+                    media = formulation.equivalent_earth(
+                        problem.earth, formulation.earth_properties, f),
+                    Γ = LineCableModels.Engine.Γx(
+                        formulation.options.Γ, complex(0.0, 2π * f)),
+                    κ = ())
+                report = extension.directory(model, options) do path
+                    mesh = only(extension.run_gmsh(path, [sample], options))
+                    return meshreport(joinpath(path, "mesh", mesh.stem * ".msh"))
+                end
+                @test (report.components, report.holes) == (1, 0)
+                @test all(surface -> surface.minDetJac > 0, values(report.surfaces))
+                for g in eachindex(model.materials)
+                    expected = sum(i -> area(model.regions[i].shape),
+                        findall(==(g), model.material))
+                    group = report.groups[2, extension.TAGS.material_base + g]
+                    @test group.measure ≈ expected rtol = tolerance
+                end
+                for (t, terminal) in enumerate(problem.system.terminals)
+                    @test report.groups[2, extension.TAGS.terminal_base + t].name ==
+                          "LCM/terminal/$(lpad(t, 4, '0'))/$(terminal.label)"
+                end
+                for (c, design) in enumerate(problem.system.designs)
+                    @test report.groups[1, extension.TAGS.cable_contour_base + c].name ==
+                          "LCM/cable_contour/$(lpad(c, 4, '0'))/$(design.id)"
+                end
+            end
+        end
+    end
+    # The insulation is 0.3 mm thick and its size is half of that. The size of the bar alone
+    # is 2.5 mm, too long for the field between the bar and a wire outside the insulation.
+    @testset "a curve has the smallest size of the regions that it bounds" begin
+        bar = Terminal(:core, Solid(:core, Rectangular(20.0e-3, 5.0e-3), copper))
+        design = build(CableDesign, "insulated-bar", bar,
+            Solid(:insulation, offset(bar, 0.3e-3),
+                Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [[:core => 1]], id = "insulated-bar")
+        problem = LineParametersProblem(system, reference.earth; frequencies = [0.1])
+        sample = (; f = 0.1, media = map(layer -> layer.electric, reference.earth.layers),
+            Γ = 0.0im, κ = ())
+        lengths = mktempdir() do folder
+            cd(folder) do
+                extension.directory(extension.FieldModel(problem, FEM()), options) do path
+                    mesh = only(extension.run_gmsh(path, [sample], options))
+                    gmsh.model.add("insulated-bar")
+                    gmsh.merge(joinpath(path, "mesh", mesh.stem * ".msh"))
+                    contour = gmsh.model.getEntitiesForPhysicalGroup(
+                        1, extension.TAGS.terminal_contour_base + 1)
+                    tags = [only(gmsh.model.mesh.getElements(1, curve)[2])
+                            for curve in contour]
+                    return gmsh.model.mesh.getElementQualities(
+                        reduce(vcat, tags), "volume")
+                end
+            end
+        end
+        @test sum(lengths) ≈ 50.0e-3
+        @test maximum(lengths) <= 0.15e-3 * (1 + 1e-9)
+    end
+    # Three cores touch, and so do two screen wires where the beds of two cores touch: four
+    # circles have one point in common. The triangle at the tip of a cusp between them is thin,
+    # and it keeps an inverse condition number near 1e-2. With a curved edge longer than its
+    # distance from the contact, that of an element beside it was 1e-5.
+    @testset "the elements beside a contact of four circles" begin
+        polymer = Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))
+        r, w = 8.0e-3, 1.0e-3
+        d = 2 * (r + 2w) / sqrt(3)
+        cores = map((:a, :b, :c), (0, 2π / 3, 4π / 3)) do name, θ
+            core = Terminal(name, Solid(Symbol(name, :_core), Circular(5.0e-3), copper))
+            insulation = Solid(Symbol(name, :_insulation), offset(core, 3.0e-3), polymer)
+            wires = [Solid(Symbol(name, :_wire),
+                         Circular(w, Placement((r + w) * cis(θ + π + π / 6 + k * π / 3))), copper)
+                     for k in 0:5]
+            screen = Terminal(Symbol(name, :_screen),
+                Stranded(Symbol(name, :_bed), offset(insulation, 2w), polymer, wires))
+            return LineCableModels.resolve(
+                Placement(d * cos(θ), d * sin(θ)), Group(core, insulation, screen))
+        end
+        bundle = Enclosure(:filler, Circular(d + r + 2w), polymer, collect(cores))
+        design = build(CableDesign, "screened-cores", bundle,
+            Solid(:jacket, offset(bundle, 2.0e-3), polymer))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [[t.name => k for (k, t) in enumerate(terminals(design))]],
+            id = "screened-cores")
+        problem = LineParametersProblem(system, reference.earth; frequencies = [0.1])
+        sample = (; f = 0.1, media = map(layer -> layer.electric, reference.earth.layers),
+            Γ = 0.0im, κ = ())
+        report = mktempdir() do folder
+            cd(folder) do
+                extension.directory(extension.FieldModel(problem, FEM()), options) do path
+                    mesh = only(extension.run_gmsh(path, [sample], options))
+                    return meshreport(joinpath(path, "mesh", mesh.stem * ".msh"))
+                end
+            end
+        end
+        @test minimum(surface -> surface.minSICN, values(report.surfaces)) >= 1e-3
+    end
+    # The segments of a Milliken conductor touch where their corners begin. In a coarse mesh,
+    # Gmsh stopped there when a chord had more than two edges, or when the edges of a side
+    # grew without a limit.
+    @testset "the segments of a Milliken conductor in a coarse mesh" begin
+        milliken = Dict(REFERENCES)["milliken_solid_segments"]
+        coarse = ComputationOptions(GmshBackend, FEM; workers = 1, mesh_size_factor = 2.0)
+        problem = LineParametersProblem(
+            milliken.system, milliken.earth; frequencies = [1.0e5])
+        sample = (; f = 1.0e5, media = map(layer -> layer.electric, milliken.earth.layers),
+            Γ = 0.0im, κ = ())
+        mktempdir() do folder
+            cd(folder) do
+                extension.directory(extension.FieldModel(problem, FEM()), coarse) do path
+                    mesh = joinpath(path, "mesh",
+                        only(extension.run_gmsh(path, [sample], coarse)).stem * ".msh")
+                    report = meshreport(mesh)
+                    @test minimum(surface -> surface.minSICN, values(report.surfaces)) >=
+                          1e-3
+                    lists = eachmatch(r"FEMChordCurves~\{\d+\}\(\) = \{([^}]*)\}",
+                        read(joinpath(path, "input", "physical.geo"), String))
+                    chords = [parse(Int, tag) for list in lists
+                              for tag in split(list[1], ',')]
+                    gmsh.model.add("milliken")
+                    gmsh.merge(mesh)
+                    @test !isempty(chords)
+                    @test all(chords) do tag
+                        sum(length, gmsh.model.mesh.getElements(1, tag)[2]) == 2
+                    end
                     gmsh.model.remove()
                 end
-                # The faults derive from the mesh of the cable of three sectors, whose
-                # terminals consist of several surfaces and whose regions take three materials.
-                @testset "a damaged mesh is refused" begin
-                    (; model, path) = runs["three_insulated_sectors"]
-                    absent = joinpath(dirname(path), "absent.msh")
-                    @test_throws "mesh_path: mesh file does not exist: $absent" (
-                        extension.validate(absent, model))
-                    tags = extension.TAGS
-                    faulty = joinpath(dirname(path), "faulty.msh")
-                    # Each fault damages the valid mesh in the current Gmsh model and
-                    # returns the start of the refusal. The loop writes the copy as the
-                    # package writes a mesh: binary, version 4.1, with the curves of no
-                    # physical group.
-                    faults = (
-                        # The mesh loses its surfaces and the voltage sampling nodes in
-                        # them.
-                        function ()
-                            sampling = gmsh.model.getEntitiesForPhysicalGroup(
-                                0, tags.sampling_nodes)
-                            gmsh.model.removeEntities(
-                                [gmsh.model.getEntities(2);
-                                 [(0, e) for e in sampling]])
-                            return "mesh_dimension: $faulty has no surfaces"
-                        end,
-                        # An empty volume makes the mesh three-dimensional.
-                        function ()
-                            gmsh.model.addDiscreteEntity(3)
-                            return "mesh_dimension: $faulty must be two-dimensional"
-                        end,
-                        # The air has lost its physical group.
-                        function ()
-                            gmsh.model.removePhysicalGroups([(2, tags.air)])
-                            return "physical_groups: $faulty is missing " *
-                                   string((2, tags.air, "LCM/domain/air"))
-                        end,
-                        # A curve of the first measurement line has no elements.
-                        function ()
-                            curve = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                1, tags.measurement_line_base + 1))
-                            gmsh.model.mesh.removeElements(1, curve)
-                            return "physical_groups: $faulty has no elements on entity " *
-                                   "$curve in LCM/measurement_line/0001"
-                        end,
-                        # A boundary curve of no physical group has no elements.
-                        function ()
-                            curve = first(c
-                            for (_, c) in gmsh.model.getEntities(1)
-                            if isempty(gmsh.model.getPhysicalGroupsForEntity(1, c)))
-                            gmsh.model.mesh.removeElements(1, curve)
-                            return "material_partition: $faulty curve $curve has no " *
-                                   "boundary elements"
-                        end,
-                        # A surface of the first terminal keeps one element, so most edges
-                        # of its boundary curves lie on no element of the surface.
-                        function ()
-                            surface = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                2, tags.terminal_base + 1))
-                            elements = only(gmsh.model.mesh.getElements(2, surface)[2])
-                            gmsh.model.mesh.removeElements(2, surface, elements[2:end])
-                            return "material_partition: $faulty surface $surface " *
-                                   "does not cover boundary curve"
-                        end,
-                        # A surface of the first terminal lacks one element whose nodes all
-                        # lie inside it, so each edge of that element lies on one element.
-                        function ()
-                            surface = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                2, tags.terminal_base + 1))
-                            inside = Set(first(gmsh.model.mesh.getNodes(2, surface)))
-                            _, elements,
-                            nodes = gmsh.model.mesh.getElements(2, surface)
-                            k = findfirst(
-                                k -> all(in(inside), only(nodes)[(3k - 2):(3k)]),
-                                eachindex(only(elements)))
-                            gmsh.model.mesh.removeElements(2, surface, [only(elements)[k]])
-                            return "material_partition: $faulty surface $surface has " *
-                                   "missing, overlapping or nonconformal elements"
-                        end,
-                        # The nodes of a surface of the first terminal meet at one point.
-                        function ()
-                            surface = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                2, tags.terminal_base + 1))
-                            for node in
-                                first(gmsh.model.mesh.getNodes(2, surface, true))
-                                gmsh.model.mesh.setNode(node, [0.0, 0.0, 0.0], Float64[])
-                            end
-                            return "material_partition: $faulty surface $surface has no " *
-                                   "positive-area elements"
-                        end,
-                        # The cable shrinks by 3 % toward the mean of its nodes. Each
-                        # material then covers 6 % less than its regions.
-                        function ()
-                            nodes = unique(node
-                            for material in model.materials
-                            for node in first(gmsh.model.mesh.getNodesForPhysicalGroup(
-                                2, material.tag)))
-                            points = [first(gmsh.model.mesh.getNode(node))
-                                      for node in nodes]
-                            center = sum(points) / length(points)
-                            for (node, point) in zip(nodes, points)
-                                gmsh.model.mesh.setNode(
-                                    node, center + 0.97 * (point - center), Float64[])
-                            end
-                            return "material_partition: $faulty material " *
-                                   "$(first(model.materials).name) covers"
-                        end,
-                        # A surface of the first terminal also joins the group of the last
-                        # material, which the check reads after the material of the surface.
-                        function ()
-                            surface = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                2, tags.terminal_base + 1))
-                            material = last(model.materials)
-                            surfaces = gmsh.model.getEntitiesForPhysicalGroup(
-                                2, material.tag)
-                            gmsh.model.removePhysicalGroups([(2, material.tag)])
-                            gmsh.model.addPhysicalGroup(
-                                2, [surfaces; surface], material.tag, material.name)
-                            return "material_partition: $faulty has a surface with " *
-                                   "multiple material laws"
-                        end,
-                        # The physical group of the first terminal also contains the air.
-                        function ()
-                            tag = tags.terminal_base + 1
-                            name = gmsh.model.getPhysicalName(2, tag)
-                            surfaces = [gmsh.model.getEntitiesForPhysicalGroup(2, tag);
-                                        gmsh.model.getEntitiesForPhysicalGroup(2, tags.air)]
-                            gmsh.model.removePhysicalGroups([(2, tag)])
-                            gmsh.model.addPhysicalGroup(2, surfaces, tag, name)
-                            return "material_partition: $faulty terminal 1 has " *
-                                   "duplicate or nonconductive surface ownership"
-                        end,
-                        # The physical group of the first terminal loses its first entity.
-                        function ()
-                            tag = tags.terminal_base + 1
-                            name = gmsh.model.getPhysicalName(2, tag)
-                            surfaces = gmsh.model.getEntitiesForPhysicalGroup(2, tag)
-                            gmsh.model.removePhysicalGroups([(2, tag)])
-                            gmsh.model.addPhysicalGroup(2, surfaces[2:end], tag, name)
-                            return "material_partition: $faulty has a conductor " *
-                                   "surface with no terminal owner"
-                        end,
-                        # The first measurement line gains an element on two nodes of the
-                        # field.
-                        function ()
-                            curve = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                1, tags.measurement_line_base + 1))
-                            surface = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                2, tags.terminal_base + 1))
-                            nodes = only(gmsh.model.mesh.getElements(2, surface)[3])
-                            gmsh.model.mesh.addElementsByType(curve, 1, Int[], nodes[1:2])
-                            return "measurement_line: $faulty line 1 shares field nodes"
-                        end)
-                    for (name, value) in
-                        (("Mesh.Binary", 1), ("Mesh.SaveAll", 1),
-                        ("Mesh.MshFileVersion", 4.1))
-                        gmsh.option.setNumber(name, value)
-                    end
-                    for fault in faults
-                        gmsh.model.add("fault")
-                        message = try
-                            gmsh.merge(path)
-                            text = fault()
-                            gmsh.write(faulty)
-                            text
-                        finally
-                            gmsh.model.remove()
-                        end
-                        @testset "$(replace(message, "$faulty " => ""))" begin
-                            @test_throws message extension.validate(faulty, model)
-                        end
-                    end
-                end
-            finally
-                gmsh.finalize()
             end
         end
     end

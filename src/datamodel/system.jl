@@ -2,66 +2,66 @@
 $(TYPEDEF)
 
 Describe the cables of a line in one cross-section: the design of each cable, its placement
-and the conductor index of each of its terminals. With a conductor index `k ≥ 1`, a terminal
-is connected to the conductor `k` of the circuit. Terminals with one index form one
-conductor, and a terminal of index zero is eliminated. The regions of each cable are placed
-in the frame of the system. Cables can touch, and their placements are stored as declared.
+and the conductor index of each of its terminals. Terminals with one index are connected along
+the whole line and form one conductor, a bundle. The grounding of a conductor at the ends or at
+the joints is given to a line model, as in
+[`bothends`](@ref LineCableModels.Engine.LineModels.bothends). Cables can touch, and their
+placements are stored as declared. The function [`regions`](@ref) returns the regions of the
+cables, placed in the frame of the system.
 
 $(TYPEDFIELDS)
 """
 struct CableSystem{T <: Real}
     "Name of the system."
     id::String
-    "Length of the line \\[m\\]."
-    line_length::T
     "Designs of the cables, one per cable."
     designs::Vector{CableDesign{T}}
     "Placement of each cable in the frame of the system."
     placements::Vector{Placement{T}}
-    "Placed regions of the cables in the frame of the system, cable by cable."
-    regions::Vector{CablePart{T}}
     """
-    Terminals, each as `(cable, terminal, connection, regions)`, cable by cable in the order
-    of the terminals of each design. A row contains the cable, the row of the terminal in
-    the terminals of its design, its conductor index and its regions in the system.
+    Terminals of the line, each as `(cable, label, connection)`, cable by cable in the order of
+    the [`terminals`](@ref) of each design. A row contains the cable, the label
+    `cable:<i>:<terminal>` with the cable and the name of the terminal, and the conductor
+    index.
     """
-    terminals::Vector{@NamedTuple{
-        cable::Int, terminal::Int, connection::Int, regions::Vector{Int}}}
-    function CableSystem{T}(id::String, line_length::T, designs::Vector{CableDesign{T}},
-            placements::Vector{Placement{T}}, regions::Vector{CablePart{T}},
-            terminals::Vector{@NamedTuple{
-                cable::Int, terminal::Int, connection::Int, regions::Vector{Int}}}
-    ) where {T <: Real}
-        return validate(new{T}(id, line_length, designs, placements, regions, terminals))
+    terminals::Vector{@NamedTuple{cable::Int, label::String, connection::Int}}
+    # `build` checks a system. A system derived from a checked one, such as its map, takes no
+    # check.
+    function CableSystem{T}(
+            id::String, designs, placements, terminals) where {T <: Real}
+        return new{T}(id, designs, placements, terminals)
     end
 end
 
 Base.eltype(::CableSystem{T}) where {T} = T
 
-# A connection specifies a conductor index, or zero, for each terminal name of its cable,
-# once, and for no other name.
+function Base.foreach(f, system::CableSystem)
+    for (at, design) in zip(system.placements, system.designs)
+        foreach(region -> f(resolve(at, region)), design)
+    end
+end
+
+# A connection specifies a conductor index for each terminal name of its cable, once, and for no
+# other name.
 function validate(
         connection::AbstractVector{<:Pair{Symbol, <:Integer}}, design::CableDesign)
-    declared = unique([row.name for row in design.terminals])
+    declared = unique([terminal.name for terminal in terminals(design)])
     names = first.(connection)
     allunique(names) && issetequal(names, declared) || throw(ArgumentError(
         "the connection $connection of the cable $(design.id) must specify an index for " *
         "each of its terminals $declared, once, and for no other name"))
-    all(>=(0), last.(connection)) || throw(DomainError(connection,
+    all(>=(1), last.(connection)) || throw(DomainError(connection,
         "the connection of the cable $(design.id) must give each terminal a conductor " *
-        "index k ≥ 1, or 0 to eliminate it"))
+        "index k ≥ 1. Ground a conductor in the line model, as in " *
+        "bothends(line, line_length, :sheath)"))
     return connection
 end
 
-# The line has a length, and the cables do not overlap: the circles about their placements
-# that contain them can touch.
+# The cables do not overlap: the circles about their placements that contain them can touch.
 function validate(system::CableSystem{T}) where {T <: Real}
-    isfinite(system.line_length) && system.line_length > zero(system.line_length) ||
-        throw(DomainError(system.line_length,
-            "CableSystem.line_length must be positive and finite"))
     for i in eachindex(system.designs), j in firstindex(system.designs):(i - 1)
 
-        reach = support(system.designs[i].outer)::T + support(system.designs[j].outer)::T
+        reach = far(boundary(system.designs[i]))::T + far(boundary(system.designs[j]))::T
         a, b = system.placements[i], system.placements[j]
         d = hypot(a.x - b.x, a.y - b.y)
         d + tolerance(reach) >= reach || throw(DomainError(d,
@@ -75,7 +75,7 @@ end
 $(TYPEDSIGNATURES)
 
 Build the system `id` of the cables of a line in one cross-section. Each cable is a design
-at a placement in the frame of the system, and the regions of the cable are placed there.
+at a placement in the frame of the system.
 The connection of a cable maps each terminal name of its design to a conductor index. Each
 terminal of that name is assigned the index, in each copy in which the name is declared, so
 copies that share a name form one conductor. The placements are stored as declared, so
@@ -90,10 +90,8 @@ cables can touch.
 # Keywords
 
 - `connections`: one vector of pairs per cable. It maps each terminal name of its design to
-  a conductor index `k ≥ 1`, or to zero to eliminate the terminal, as in
-  `[:core => 1, :sheath => 2, :armour => 0]`.
+  a conductor index `k ≥ 1`, as in `[:core => 1, :sheath => 2, :armour => 3]`.
 - `id`: name of the system.
-- `line_length`: length of the line \\[m\\].
 
 # Returns
 
@@ -104,29 +102,22 @@ cables can touch.
 - Throws `DimensionMismatch` when the designs, placements and connections differ in number.
 - Throws `ArgumentError` when a connection omits a terminal name of its cable, or
   specifies a name that the cable lacks.
-- Throws `DomainError` when a conductor index is negative, when the line length is not
-  positive and finite, or when two cables overlap.
+- Throws `DomainError` when a conductor index is less than one, or when two cables overlap.
 """
 function build(::Type{CableSystem}, designs::AbstractVector{CableDesign{D}},
         placements::AbstractVector{Placement{P}};
         connections::AbstractVector{<:AbstractVector{<:Pair{Symbol, <:Integer}}},
-        id::AbstractString,
-        line_length::Real) where {D <: Real, P <: Real}
+        id::AbstractString) where {D <: Real, P <: Real}
     cables = eachindex(designs, placements, connections)
-    T = promote_type(D, P, typeof(float(line_length)))
+    T = promote_type(D, P)
     own = CableDesign{T}[D === T ? designs[k] : map(Base.Fix1(convert, T), designs[k])
                          for k in cables]
     frames = Placement{T}[convert(Placement{T}, placements[k]) for k in cables]
-    links = [validate(connections[k], own[k]) for k in cables]
-    starts = cumsum([0; [length(own[k].regions) for k in cables]])
-    regions = CablePart{T}[CablePart(placed.source, resolve(frames[k], placed.shape))
-                           for k in cables for placed in own[k].regions]
-    terminals = [(cable = k, terminal = index,
-                     connection = Int(last(links[k][findfirst(==(row.name) ∘ first, links[k])])),
-                     regions = row.regions .+ starts[k])
-                 for k in cables for (index, row) in enumerate(own[k].terminals)]
-    return CableSystem{T}(
-        String(id), convert(T, line_length), own, frames, regions, terminals)
+    links = [Dict(validate(connections[k], own[k])) for k in cables]
+    rows = [(cable = k, label = "cable:$k:$(terminal.name)",
+                connection = Int(links[k][terminal.name]))
+            for k in cables for terminal in terminals(own[k])]
+    return validate(CableSystem{T}(String(id), own, frames, rows))
 end
 # Designs of several number types, or placements of several, are brought to the type that
 # each promotes to.
@@ -139,25 +130,3 @@ function build(::Type{CableSystem}, designs::AbstractVector{<:CableDesign},
                        for design in designs],
         Placement{P}[convert(Placement{P}, at) for at in placements]; kwargs...)
 end
-
-function Base.map(f, system::CableSystem)
-    connections = [unique([design.terminals[row.terminal].name => row.connection
-                           for row in system.terminals if row.cable == k])
-                   for (k, design) in enumerate(system.designs)]
-    return build(CableSystem, map.(f, system.designs), map.(f, system.placements);
-        connections, id = system.id, line_length = f(system.line_length))
-end
-
-"""
-    draw(target, system)
-
-Draw the regions of a system or a design on `target`, each through the contour of its
-`shape`. The regions are drawn at their placements in the system or the design. For a
-system or a design, the result is a vector of the results of its regions. For a placed
-region, it is the result for `placed.shape`, and for an `AbstractShape` the result for its
-contour.
-"""
-draw(target, system::CableSystem) = [draw(target, placed) for placed in system.regions]
-draw(target, design::CableDesign) = [draw(target, placed) for placed in design.regions]
-draw(target, placed::CablePart) = draw(target, placed.shape)
-draw(target, shape::AbstractShape) = draw(target, Contour(shape))

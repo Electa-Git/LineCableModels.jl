@@ -30,8 +30,9 @@ computation warns for a magnetic earth layer.
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\], with `i` the target and `j` the source, in either order of a mixed pair.
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\], with `i` the target conductor and `j` the source, in either order of a mixed
+pair.
 """
 Formula(::Val{:lucca1994})
 
@@ -44,16 +45,17 @@ function validate(formula::Formula{:lucca1994}, t::Int, s::Int)
     return formula
 end
 
-function (f::Formula{:lucca1994})(::Val{:Z}, i, j, buffers, input, media, s)
-    h_a = max(input.y[i], input.y[j])
-    h_g = -min(input.y[i], input.y[j])
-    y = abs(input.x[i] - input.x[j])
+function (f::Formula{:lucca1994})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
+    h_a = max(cables[i].y, cables[j].y)
+    h_g = -min(cables[i].y, cables[j].y)
+    y = abs(cables[i].x - cables[j].x)
     V = h_a + h_g
-    σ₂ = inv(media[2].rho)
+    σ₂ = inv(sample.media[2].ρ)
     p = inv(sqrt(s * μ₀ * σ₂))
     Hc = V + 2p
     S² = Hc^2 + y^2
     D = hypot(V, y)
-    return s * μ₀ / (2π) *
-           (log(sqrt(S²) / D) - (2 / 3) * (p / S²)^3 * Hc * (Hc^2 - 3y^2))
+    return s * μ₀ / (2T(π)) *
+           (log(sqrt(S²) / D) - (2 // 3) * (p / S²)^3 * Hc * (Hc^2 - 3y^2))
 end

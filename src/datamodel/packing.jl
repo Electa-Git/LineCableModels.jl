@@ -1,145 +1,97 @@
-# A group packs the wires of its strand into its container where the declaration says so,
-# by a `Packing` around the wires. This file has the node, every method on it and the rule
-# that places round wires. A layout that gives the wires other outlines has a file of its
-# own, such as `compaction.jl`.
-
-"""
-$(TYPEDEF)
-
-Declare that the wires of the strand of a group are placed inside its container. The packing
-is the contents of the [`Group`](@ref), around the round regions and the courses of round
-wires of the strand. `pack` assigns each wire its outline in the container, and the regions
-of the wires have these outlines. In the resolved part each wire is the round wire at the
-centroid of its outline, with its lay of the round strand.
-
-The parameter `L` is the kind of outline of the wires. `Packing(part)` has `Circular`, and
-each wire has its own radius. Where each wire lies within the container at the place of its
-course, the wires are not moved. Where one wire crosses the container, each wire is moved to
-a new place, and no wire crosses another wire or the container. `Packing(layout, part)` has
-the type of a layout, such as [`PowerDiagram`](@ref), with which the wires have other
-outlines.
-
-In a group without a packing, the contents are as declared and lie within its container.
-
-$(TYPEDFIELDS)
-"""
-struct Packing{L, T <: Real, P <: AbstractCablePart{T}} <: AbstractCablePart{T}
-    "Wires of the strand: round regions and courses of round wires."
-    part::P
-    function Packing{L}(part::P) where {L, T <: Real, P <: AbstractCablePart{T}}
-        return new{L, T, P}(part)
-    end
-end
-
-Packing(part::AbstractCablePart) = Packing{Circular}(part)
-
-# The fill of the group declares the container, and the packing is its contents.
-function resolve(::Union{EmptyBoundary, AbstractShape}, ::Packing, ::Vector{<:CablePart})
-    throw(ArgumentError(
-        "a Packing is the contents of a Group, whose fill declares the container of the wires"))
-end
+# `pack` places the round wires of a strand inside a container. This file has the rule that
+# moves round wires. A layout that gives the wires other outlines has a file of its own, such
+# as `compaction.jl`.
 
 """
 $(TYPEDSIGNATURES)
 
-Resolve a group with the wires of its strand packed into its container. The wires are
-resolved as they lie in the round strand, and `pack` assigns each its outline in the
-container. Where `pack` returns other outlines than their own, the regions of the
-wires have those outlines. The fill occupies the container minus the outlines, and it
-follows the wires in `regions`.
+Place the round `wires` of a strand inside `container` as round wires, and return them with
+their outlines there. Each wire keeps its radius, its material and the lay of its helices.
+Where each wire lies within `container` and apart from the other wires as it is given, the
+wires are not moved. Where one wire crosses `container` or another wire, each wire is moved to
+a new place, and no wire crosses another wire or `container`. The circles of the helices are
+then moved with the wires, and the declared lay holds on the moved circle. The wires have the
+number type to which the container and the wires promote.
 
-# Returns
-
-- The pair of the resolved group and the outline of its fill. Its contents are the packing
-  of the resolved wires, each round at the centroid of its outline.
-"""
-function resolve(outline::Union{EmptyBoundary, AbstractShape},
-        group::Group{T, <:Region{T}, <:Packing{L, T}}, regions::Vector{<:CablePart{T}}) where {
-        T <: Real, L}
-    container = resolve(outline, group.fill.primitive)
-    start = length(regions)
-    wires = resolve(outline, group.contents.part, regions).first
-    shapes = [regions[index].shape for index in (start + 1):length(regions)]
-    # Inference knows the container and the outlines of the wires only as
-    # `AbstractShape{T}`. A direct call makes Julia compile `pack` for those abstract types.
-    # That code calls functions of Base, such as `float`, on numbers of abstract type. A
-    # package such as StaticArrays or Makie adds methods to them, and Julia then discards
-    # that code and its precompiled copy. Julia infers no call of a function read from a
-    # `Ref{Any}`, so it compiles `pack` at run time for the concrete types alone.
-    # `test/workload.jl` fails on a recompiled method of the package.
-    outlines = Ref{Any}(pack)[](
-        group.contents, container, shapes, group.fill)::Vector{<:AbstractShape{T}}
-    if outlines !== shapes
-        for (k, shape) in enumerate(outlines)
-            regions[start + k] = CablePart(regions[start + k].source, shape)
-        end
-        wires = pack(NTuple{2, T}[centroid(shape) for shape in outlines], wires)
-    end
-    holes = AbstractShape{T}[boundary(regions[start + k].shape)
-                             for k in findall(resolve(Bool[], wires))]
-    push!(regions, CablePart(group.fill, PerforatedShape(container, holes)))
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Group(last(regions), Packing{L}(wires)), boundary(container))
-end
-
-# A resolved packing is its wires for the tables of a design, for the strands of a
-# terminal and for the walks of a part.
-function resolve(rows::NamedTuple, scope::Vector{Int}, packing::Packing)
-    return resolve(rows, scope, packing.part)
-end
-function resolve(outermost::Vector{Bool}, packing::Packing)
-    resolve(outermost, packing.part)
-end
-function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real, packing::Packing)
-    return make_blueprint(strands, at, ℓ, N, packing.part)
-end
-boundary(packing::Packing) = boundary(packing.part)
-Base.foreach(f, packing::Packing) = foreach(f, packing.part)
-Base.isempty(packing::Packing) = isempty(packing.part)
-Base.map(f::F, packing::Packing{L}) where {F, L} = Packing{L}(map(f, packing.part))
-Base.:(==)(a::Packing{L}, b::Packing{L}) where {L} = a.part == b.part
-function Base.hash(packing::Packing{L}, h::UInt) where {L}
-    return hash(packing.part, hash(L, hash(:Packing, h)))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Place the round `wires` of a strand inside `container`, and return the outline of each wire,
-a circle of its radius. Where each wire lies within `container` at the place of its course,
-the method returns `wires` itself. Where one wire crosses `container`, each wire is moved to
-a new place, and no wire crosses another wire or `container`. The new outlines have the
-number type to which the container and the wires promote. `fill` is the fill region of the
-group, and its tag is part of the error messages.
+Wires that are not round, and the wires of a container with a bore, are returned as they
+are given.
 
 # Errors
 
-- Throws `DomainError` with the tag of `fill` when the method does not find places for the
-  wires. Its message contains the reason, either the size at which the wires lie apart or
+- Throws `DomainError` with the tags of the wires when the method does not find places for
+  them. Its message contains the reason, either the size at which the wires lie apart or
   the centroid of `container` outside it.
 """
-function pack(::Packing{Circular},
+function pack(::Type{Circular},
         container::Union{
             Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
-        wires::Vector{<:Circular}, fill::Region)
-    all(wire -> wire ⊆ container, wires) && return wires
+        wires::AbstractVector{<:Solid{<:Real, <:Circular}})
     T = mapreduce(eltype, promote_type, wires; init = eltype(container))
+    outline = map(Base.Fix1(convert, T), container)
+    wires = [map(Base.Fix1(convert, T), wire) for wire in wires]
+    discs = [wire.shape for wire in wires]
+    fits = all(disc -> disc ⊆ outline, discs) &&
+           all(k -> all(j -> isdisjoint(discs[j], discs[k]), 1:(k - 1)), eachindex(discs))
+    tags = unique(wire.tag for wire in wires)
     try
-        return pack(Contour(map(x -> convert(T, x), container)),
-            [map(x -> convert(T, x), wire) for wire in wires])
+        return fits ? wires : pack(outline, wires, pack(Contour(outline), discs))
     catch failure
         failure isa DomainError || rethrow()
-        throw(DomainError(fill.tag,
-            "the wires inside :$(fill.tag) take no places in its container: $(failure.msg)"))
+        throw(DomainError(tags,
+            "the wires $tags take no places in their container: $(failure.msg)"))
     end
 end
 
-# A packing moves round wires alone. Other contents, and the contents of a container with
-# a bore, lie within the container as their declaration places them.
-function pack(::Packing{Circular}, container::AbstractShape, shapes::Vector,
-        fill::Region)
-    foreach(shape -> validate(shape, fill, container), shapes)
-    return shapes
+pack(::Type{Circular}, ::AbstractShape, wires::AbstractVector{<:Solid}) = wires
+
+# The `wires` of a strand with their cross-sections `shapes` in the region of `outline`. A
+# layout maps the circle around the round strand to the region: the center to the centroid,
+# and each length by the root of the ratio of the two areas. The circles of the helices are
+# mapped with it, so that the path of a wire encloses the same part of the area.
+function pack(outline::Union{AbstractShape{T}, Contour{T}}, wires::Vector{<:Solid{T}},
+        shapes::Vector{<:AbstractShape{T}}) where {T <: Real}
+    o = centroid(outline)::Complex{T}
+    s = sqrt(area(outline)::T / T(π)) / maximum(wire -> far(wire.shape), wires)
+    return [Solid{T}(wire.tag, shape, wire.material,
+                (Circular(s * circle.r, Placement(o + s * circle.at(0))) => lay
+                for (circle, lay) in wire.helices))
+            for (wire, shape) in zip(wires, shapes)]
+end
+
+"""
+    Stranded(tag, container, material, layout, wires)
+
+Return the stranded part of the `wires` that [`pack`](@ref) places in `container` by
+`layout`, in the filler `tag` of `material`. The wires are first brought to the number type to
+which the container and the wires promote. `pack` returns round wires inside a container
+without a bore, or throws: these wires are not tested against the container again. Any
+other wires are tested as the parts of any stranded part are.
+"""
+function Stranded(tag::Symbol, container::AbstractShape, material::Material, layout,
+        wires::AbstractVector{<:Solid})
+    # The wire on the center has no helix, and its number type can differ from that of the
+    # wires around it. The new vector has the type of its wires, by which `pack` selects its
+    # method for round wires.
+    T = mapreduce(eltype, promote_type, wires; init = eltype(container))
+    strand = [convert(AbstractCablePart{T}, wire) for wire in wires]
+    return Stranded{promote_type(T, eltype(material))}(
+        tag, container, material, layout, strand)
+end
+function Stranded{T}(tag::Symbol,
+        container::Union{
+            Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
+        material::Material, layout,
+        wires::AbstractVector{<:Solid{<:Real, <:Circular}}) where {T <: Real}
+    placed = pack(layout, container, wires)
+    inside = AbstractCablePart{T}[convert(AbstractCablePart{T}, wire) for wire in placed]
+    holes = AbstractShape{T}[boundary(wire) for wire in inside]
+    C = container isa AbstractShape{T} ? container : map(Base.Fix1(convert, T), container)
+    return Stranded{T}(
+        Solid(tag, PerforatedShape(C, holes), convert(Material{T}, material)), inside)
+end
+function Stranded{T}(tag::Symbol, container::AbstractShape, material::Material, layout,
+        wires::AbstractVector{<:Solid}) where {T <: Real}
+    return Stranded(tag, container, material, pack(layout, container, wires))
 end
 
 """
@@ -182,32 +134,32 @@ function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
     o in outline || throw(DomainError(o,
         "the centroid of the container lies outside it, and this layout places the " *
         "courses on copies of its outline about the centroid"))
-    origin = outline.outer[1](zero(T))
-    φ = atan(origin[2] - o[2], origin[1] - o[1])
+    origin = first(outline.paths)[1](zero(T))
+    φ = angle(origin - o)
     radii = [wire.r for wire in wires]
-    R = maximum(support, wires)
-    ends = cumsum([turn(curve).length for curve in outline.outer])
+    R = maximum(far, wires)
+    ends = cumsum([perimeter(curve) for curve in first(outline.paths)])
     reached = zero(nominal(R))
     for start in 0:11
         places = map(wires) do wire
-            iszero(nominal(wire.at.x)) && iszero(nominal(wire.at.y)) && return o
-            θ = (atan(wire.at.y, wire.at.x) - φ) / 2T(π) + start / 72
+            iszero(nominal(wire.at(0))) && return o
+            θ = (angle(wire.at(0)) - φ) / 2T(π) + start / 72
             along = (θ - floor(nominal(θ))) * ends[end]
             piece = min(searchsortedfirst(ends, along; by = nominal), length(ends))
-            from = ends[piece] - turn(outline.outer[piece]).length
-            return o .+
-                   (distance(wire.at) / R) .*
-                   (outline.outer[piece]((along - from) / (ends[piece] - from)) .- o)
+            from = ends[piece] - perimeter(first(outline.paths)[piece])
+            return o +
+                   distance(wire.at) / R *
+                   (first(outline.paths)[piece]((along - from) / (ends[piece] - from)) - o)
         end
         all(in(outline), places) || continue
         s = one(T)
         for i in eachindex(places), j in (i + 1):length(places)
 
-            s = min(s, hypot((places[i] .- places[j])...) / (radii[i] + radii[j]))
+            s = min(s, abs(places[i] - places[j]) / (radii[i] + radii[j]))
         end
-        for (place, r) in zip(places, radii), curve in outline.outer
+        for (place, r) in zip(places, radii), curve in first(outline.paths)
 
-            s = min(s, hypot((place .- curve(apsides(curve, place).near))...) / r)
+            s = min(s, distance(curve, place) / r)
         end
         # Wires on one first place lie apart at no size.
         nominal(s) > 0 || continue
@@ -222,7 +174,7 @@ function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
             end
         end
         nominal(s) < 1 ||
-            return [Circular(wire.r, Placement(place...))
+            return [Circular(wire.r, Placement(place))
                     for (wire, place) in zip(wires, places)]
         reached = max(reached, nominal(s))
     end
@@ -253,87 +205,51 @@ it adds ``Δ a_k`` to ``δ`` and ``Δ`` to the multiplier ``λ_k``, with
 It stops when no ``Δ`` exceeds ``10^{-10}`` of the least radius, or after 300 rounds. The
 displacement of each wire in a move is at most a quarter of the least radius.
 """
-function pack(outline::Contour{T}, places::Vector{NTuple{2, T}},
-        radii::Vector{T})::Union{Nothing, Vector{NTuple{2, T}}} where {T}
+function pack(outline::Contour{T}, places::Vector{Complex{T}},
+        radii::Vector{T})::Union{Nothing, Vector{Complex{T}}} where {T}
     reach = minimum(radii)
     for move in 0:60
-        pairs = Tuple{Int, Int, T, NTuple{2, T}}[]
+        pairs = Tuple{Int, Int, T, Complex{T}}[]
         for i in eachindex(places), j in (i + 1):length(places)
 
-            d = hypot((places[i] .- places[j])...)
+            d = abs(places[i] - places[j])
             nominal(d - radii[i] - radii[j]) < nominal(reach) && push!(pairs,
-                (i, j, d - radii[i] - radii[j], (places[i] .- places[j]) ./ d))
+                (i, j, d - radii[i] - radii[j], (places[i] - places[j]) / d))
         end
-        walls = Tuple{Int, T, NTuple{2, T}}[]
-        for i in eachindex(places), curve in outline.outer
+        walls = Tuple{Int, T, Complex{T}}[]
+        for i in eachindex(places), curve in first(outline.paths)
 
             foot = curve(apsides(curve, places[i]).near)
-            d = hypot((places[i] .- foot)...)
+            d = abs(places[i] - foot)
             nominal(d - radii[i]) < nominal(reach) &&
-                push!(walls, (i, d - radii[i], (places[i] .- foot) ./ d))
+                push!(walls, (i, d - radii[i], (places[i] - foot) / d))
         end
         all(gap -> nominal(gap[3]) >= 0, pairs) &&
             all(gap -> nominal(gap[2]) >= 0, walls) && return places
-        δ = fill((zero(T), zero(T)), length(places))
+        δ = zeros(Complex{T}, length(places))
         λ, μ = zeros(T, length(pairs)), zeros(T, length(walls))
         for round in 1:300
             worst = zero(T)
             for (k, (i, j, g, a)) in enumerate(pairs)
                 Δ = max(-λ[k],
-                    (reach / 1e9 - g - a[1] * (δ[i][1] - δ[j][1]) -
-                     a[2] * (δ[i][2] - δ[j][2])) / 2)
+                    (reach / 1e9 - g - real(conj(a) * (δ[i] - δ[j]))) / 2)
                 λ[k] += Δ
-                δ[i] = δ[i] .+ Δ .* a
-                δ[j] = δ[j] .- Δ .* a
+                δ[i] += Δ * a
+                δ[j] -= Δ * a
                 worst = max(worst, abs(Δ))
             end
             for (k, (i, g, a)) in enumerate(walls)
-                Δ = max(-μ[k], reach / 1e9 - g - a[1] * δ[i][1] - a[2] * δ[i][2])
+                Δ = max(-μ[k], reach / 1e9 - g - real(conj(a) * δ[i]))
                 μ[k] += Δ
-                δ[i] = δ[i] .+ Δ .* a
+                δ[i] += Δ * a
                 worst = max(worst, abs(Δ))
             end
             nominal(worst) < nominal(reach) / 1e10 && break
         end
-        far = hypot(δ[argmax([hypot(nominal.(shift)...) for shift in δ])]...)
+        far = abs(δ[argmax(abs.(nominal.(δ)))])
         part = nominal(far) > nominal(reach) / 4 ? reach / 4far : one(T)
-        places = [place .+ part .* shift for (place, shift) in zip(places, δ)]
+        places = places .+ part .* δ
         all(in(outline), places) || break
     end
     return nothing
-end
-
-# The resolved courses of a strand with each wire where it lies packed. `places` lists the
-# centroids of the outlines of the wires, in the order of the regions. A wire keeps the
-# placement of its copy in the round strand, which gives its lay. A repeat of one copy
-# inside it moves the wire from there to its place.
-function pack(places::Vector{<:NTuple{2, Real}},
-        repeat::Repeat{T, <:AbstractVector{Placement{T}}, <:CablePart{T}}) where {T <: Real}
-    return Stack{T}(AbstractCablePart{T}[Repeat([Placement(at.x, at.y)],
-                                             Repeat(
-                                                 [Placement((popfirst!(places) .-
-                                                             (at.x, at.y))...)],
-                                                 repeat.part))
-                                         for at in repeat.pattern])
-end
-function pack(places::Vector{<:NTuple{2, Real}},
-        lay::Lay{T, <:Repeat{T, <:AbstractVector{Placement{T}}, <:CablePart{T}}}) where {T <:
-                                                                                         Real}
-    return Stack{T}(AbstractCablePart{T}[Lay(lay.helix, wire)
-                                         for wire in
-                                             pack(places, lay.part).items])
-end
-function pack(places::Vector{<:NTuple{2, Real}}, stack::Stack{T}) where {T <: Real}
-    return Stack{T}(AbstractCablePart{T}[pack(places, item) for item in stack.items])
-end
-# A wire that is a region of its own, beside the courses of its strand, lies round at its
-# place.
-function pack(places::Vector{<:NTuple{2, Real}},
-        wire::CablePart{T, <:Region{T}, <:Circular{T}}) where {T <: Real}
-    return CablePart(wire.source, Circular(wire.shape.r, Placement(popfirst!(places)...)))
-end
-function pack(::Vector{<:NTuple{2, Real}}, part::AbstractCablePart)
-    throw(DomainError(nameof(typeof(part)),
-        "the wires that a group packs into its container are regions and the copies of the courses of a strand; " *
-        "a part of another kind must lie within the container"))
 end

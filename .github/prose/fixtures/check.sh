@@ -89,6 +89,16 @@ if grep -Fq 'Project.ProcedureLength' "$scratch/items.jl.json" "$scratch/items.h
     exit 1
 fi
 
+# "Therefore" is accepted on a page of physics or mathematics alone. "Moreover" is refused on every page.
+mkdir "$scratch/theory"
+for input in fem.md theory/earth.md computing.md; do
+    printf 'The field outside is therefore zero.\n\nMoreover, the screen is thin.\n' > "$scratch/$input"
+    vale "${vale_args[@]}" "$scratch/$input" > "$scratch/$input.json" || true
+done
+test "$(grep -c '"Check": "Project.FormalTransitions"' "$scratch/fem.md.json")" -eq 1
+test "$(grep -c '"Check": "Project.FormalTransitions"' "$scratch/theory/earth.md.json")" -eq 1
+test "$(grep -c '"Check": "ai-tells.FormalTransitions"' "$scratch/computing.md.json")" -eq 2
+
 cat > "$scratch/signature.jl" <<'JULIA'
 """
     f(x; contract=1)
@@ -156,7 +166,7 @@ $(TYPEDSIGNATURES)
 Return whether `shape`, or the set `shapes`, fills an annulus about the center. Its area
 is then that of the annulus between its least `distance` and its greatest `support`. The
 comparison takes `nominal` values and the relative tolerance of `isapprox`. A centered
-circle or annulus fills one. A course of wires does not.
+circle or annulus fills one. A course of wires does not. A row of strips does not either.
 """
 function isannular(shapes::AbstractVector{<:AbstractShape})
     return isapprox(nominal(sum(area, shapes)), 1.0)
@@ -166,24 +176,24 @@ if plain docstring.jl | grep -Fq StackedAnaphora; then
     echo 'Vale matched the wrapped docstring across its line break.' >&2
     exit 1
 fi
-unwrapped docstring.jl | grep -Fq 'docstring.jl:6:77:error:ai-tells.StackedAnaphora:'
+unwrapped docstring.jl | grep -Fq 'docstring.jl:6:77:error:Project.StackedAnaphora:'
 
 # A run of comments, a Literate block, a field docstring and a multibyte character.
 cat > "$unwrapped_dir/remarks.jl" <<'JULIA'
 # The comparison takes values. A centered
-# circle or annulus fills one. A course of wires does not.
+# circle or annulus fills one. A course of wires does not. A row of strips does not either.
 x = 1
 
 #=
 ## Materials
 
 The comparison takes π values. A centered
-circle or annulus fills one. A course of wires does not.
+circle or annulus fills one. A course of wires does not. A row of strips does not either.
 =#
 struct Sample
     """
     The comparison takes values. A centered
-    circle or annulus fills one. A course of wires does not.
+    circle or annulus fills one. A course of wires does not. A row of strips does not either.
     """
     value::Int
 end
@@ -193,9 +203,9 @@ if plain remarks.jl | grep -Fq StackedAnaphora; then
     exit 1
 fi
 unwrapped remarks.jl > "$scratch/remarks.txt"
-grep -Fq 'remarks.jl:1:32:error:ai-tells.StackedAnaphora:' "$scratch/remarks.txt"
-grep -Fq 'remarks.jl:8:32:error:ai-tells.StackedAnaphora:' "$scratch/remarks.txt"
-grep -Fq 'remarks.jl:13:34:error:ai-tells.StackedAnaphora:' "$scratch/remarks.txt"
+grep -Fq 'remarks.jl:1:32:error:Project.StackedAnaphora:' "$scratch/remarks.txt"
+grep -Fq 'remarks.jl:8:32:error:Project.StackedAnaphora:' "$scratch/remarks.txt"
+grep -Fq 'remarks.jl:13:34:error:Project.StackedAnaphora:' "$scratch/remarks.txt"
 test "$(wc -l < "$scratch/remarks.txt")" -eq 3
 
 # Tables, fenced code, signatures and ordinary strings keep their lines.
@@ -288,9 +298,8 @@ test "$(grep -cxE 'many.md:[0-9]+:[0-9]+:error:Project.BannedTerms:.*' "$scratch
 # each input and its columns.
 (cd "$unwrapped_dir" && TMPDIR="$unwrapped_dir/.." julia --startup-file=no \
     "$root/.github/prose/vale-unwrapped.jl" "${unwrapped_args[@]}" docstring.jl 2> /dev/null || true) |
-    grep -q '^docstring.jl:6:77:error:ai-tells.StackedAnaphora:'
-grep -Fq 'julia --startup-file=no .github/prose/vale-unwrapped.jl --no-global --config=.github/prose/vale.ini --no-color "${files[@]}"' \
-    "$root/.github/workflows/Docs.yml"
+    grep -q '^docstring.jl:6:77:error:Project.StackedAnaphora:'
+grep -Fq 'run: bash .github/prose/check.sh "$RUNNER_TEMP/prose-reports"' "$root/.github/workflows/Docs.yml"
 
 # A waiver accepts the alerts of its rule in its file whose paragraph contains its text. The
 # variable WAIVERS points the script at the waiver file of each case. The status of a run
@@ -317,9 +326,9 @@ waived() { # waiver file, inputs
         "$root/.github/prose/vale-unwrapped.jl" "${unwrapped_args[@]}" "$@" \
         > "$waivers_dir/out.txt" 2> "$waivers_dir/err.txt" && echo 0 || echo "$?") > "$waivers_dir/status.txt"
 }
-anaphora='docstring.jl:6:77:error:ai-tells.StackedAnaphora:'
+anaphora='docstring.jl:6:77:error:Project.StackedAnaphora:'
 # The script does not print a waived error, and its exit status is 0.
-waiver docstring.jl ai-tells.StackedAnaphora 'A course of wires does not.' > "$waivers_dir/waived.toml"
+waiver docstring.jl Project.StackedAnaphora 'A course of wires does not.' > "$waivers_dir/waived.toml"
 waived "$waivers_dir/waived.toml" docstring.jl
 test "$(cat "$waivers_dir/status.txt")" -eq 0
 test ! -s "$waivers_dir/out.txt"
@@ -331,8 +340,8 @@ test "$(cat "$waivers_dir/status.txt")" -eq 1
 grep -Fq "$anaphora" "$waivers_dir/out.txt"
 test "$(tail -n 1 "$waivers_dir/err.txt")" = '1 error, 0 warnings and 0 suggestions in 1 file.'
 # The text of a waiver matches across a hard wrap of the source, in either of its forms.
-waiver docstring.jl ai-tells.StackedAnaphora 'tolerance of `isapprox`. A centered circle or annulus' > "$waivers_dir/wrapped.toml"
-waiver docstring.jl ai-tells.StackedAnaphora '`isapprox`.  A centered
+waiver docstring.jl Project.StackedAnaphora 'tolerance of `isapprox`. A centered circle or annulus' > "$waivers_dir/wrapped.toml"
+waiver docstring.jl Project.StackedAnaphora '`isapprox`.  A centered
     circle' >> "$waivers_dir/wrapped.toml"
 waived "$waivers_dir/wrapped.toml" docstring.jl
 test "$(cat "$waivers_dir/status.txt")" -eq 0
@@ -342,12 +351,12 @@ test ! -s "$waivers_dir/out.txt"
 mkdir "$unwrapped_dir/build"
 cat > "$unwrapped_dir/build/isannular.html" <<'HTML'
 <html><body><article class="docstring"><section>
-<p>Return whether <code>shape</code>, or the set <code>shapes</code>, fills an annulus about the center. Its area is then that of the annulus between its least <code>distance</code> and its greatest <code>support</code>. The comparison takes <code>nominal</code> values and the relative tolerance of <code>isapprox</code>. A centered circle or annulus fills one. A course of wires does not.</p>
+<p>Return whether <code>shape</code>, or the set <code>shapes</code>, fills an annulus about the center. Its area is then that of the annulus between its least <code>distance</code> and its greatest <code>support</code>. The comparison takes <code>nominal</code> values and the relative tolerance of <code>isapprox</code>. A centered circle or annulus fills one. A course of wires does not. A row of strips does not either.</p>
 </section></article></body></html>
 HTML
 waived "$waivers_dir/none.toml" build/isannular.html
 test "$(cat "$waivers_dir/status.txt")" -eq 1
-grep -q '^build/isannular.html:2:[0-9]*:error:ai-tells.StackedAnaphora:' "$waivers_dir/out.txt"
+grep -q '^build/isannular.html:2:[0-9]*:error:Project.StackedAnaphora:' "$waivers_dir/out.txt"
 waived "$waivers_dir/wrapped.toml" build/isannular.html
 test "$(cat "$waivers_dir/status.txt")" -eq 0
 test ! -s "$waivers_dir/out.txt"
@@ -355,28 +364,28 @@ test "$(tail -n 2 "$waivers_dir/err.txt" | head -n 1)" = 'waived: 1'
 # An entry whose `file` is a page waives an alert that exists on the page alone, and the
 # entry is not stale. An entry of a source without an alert of its own is stale, even where
 # its text waives the alert of a page.
-waiver build/isannular.html ai-tells.StackedAnaphora 'A course of wires does not.' > "$waivers_dir/page.toml"
+waiver build/isannular.html Project.StackedAnaphora 'A course of wires does not.' > "$waivers_dir/page.toml"
 waived "$waivers_dir/page.toml" build/isannular.html
 test "$(cat "$waivers_dir/status.txt")" -eq 0
 test ! -s "$waivers_dir/out.txt"
 test "$(tail -n 2 "$waivers_dir/err.txt" | head -n 1)" = 'waived: 1'
-waiver clean.md ai-tells.StackedAnaphora 'A course of wires does not.' > "$waivers_dir/source.toml"
+waiver clean.md Project.StackedAnaphora 'A course of wires does not.' > "$waivers_dir/source.toml"
 waived "$waivers_dir/source.toml" clean.md build/isannular.html
 test "$(cat "$waivers_dir/status.txt")" -eq 1
-test "$(cat "$waivers_dir/out.txt")" = 'clean.md:1:1:error:Waiver.Stale:ai-tells.StackedAnaphora: no finding of this rule in a paragraph with "A course of wires does not."'
+test "$(cat "$waivers_dir/out.txt")" = 'clean.md:1:1:error:Waiver.Stale:Project.StackedAnaphora: no finding of this rule in a paragraph with "A course of wires does not."'
 test "$(tail -n 2 "$waivers_dir/err.txt" | head -n 1)" = 'waived: 1'
 # A waiver of another rule, or of a text outside the paragraph, leaves the alert. The entry
 # of the input that waives no alert is stale and an error.
 {
     waiver docstring.jl ai-tells.VerbTricolon 'A course of wires does not.'
-    waiver docstring.jl ai-tells.StackedAnaphora 'A course of cables does not.'
+    waiver docstring.jl Project.StackedAnaphora 'A course of cables does not.'
 } > "$waivers_dir/stale.toml"
 waived "$waivers_dir/stale.toml" docstring.jl
 test "$(cat "$waivers_dir/status.txt")" -eq 1
 grep -Fq "$anaphora" "$waivers_dir/out.txt"
 grep -Fxq 'docstring.jl:1:1:error:Waiver.Stale:ai-tells.VerbTricolon: no finding of this rule in a paragraph with "A course of wires does not."' \
     "$waivers_dir/out.txt"
-grep -Fxq 'docstring.jl:1:1:error:Waiver.Stale:ai-tells.StackedAnaphora: no finding of this rule in a paragraph with "A course of cables does not."' \
+grep -Fxq 'docstring.jl:1:1:error:Waiver.Stale:Project.StackedAnaphora: no finding of this rule in a paragraph with "A course of cables does not."' \
     "$waivers_dir/out.txt"
 test "$(tail -n 1 "$waivers_dir/err.txt")" = '3 errors, 0 warnings and 0 suggestions in 1 file.'
 # A stale entry fails a run that Vale passes. Its line quotes the first 60 characters of
@@ -386,6 +395,15 @@ waiver clean.md Project.BannedTerms 'The result matches, and the value of the re
 waived "$waivers_dir/clean.toml" clean.md
 test "$(cat "$waivers_dir/status.txt")" -eq 1
 test "$(cat "$waivers_dir/out.txt")" = 'clean.md:1:1:error:Waiver.Stale:Project.BannedTerms: no finding of this rule in a paragraph with "The result matches, and the value of the result matches the "'
+# A new worktree lacks the packages of rules, and Vale does not run there. No entry is then
+# stale. On 2027-01-01 a run in such a worktree called each waiver stale and gave no other error.
+sed 's/^StylesPath = .*/StylesPath = absent/' "$root/.github/prose/vale.ini" > "$waivers_dir/vale.ini"
+(cd "$unwrapped_dir" && WAIVERS="$waivers_dir/clean.toml" julia --startup-file=no \
+    "$root/.github/prose/vale-unwrapped.jl" --no-global --config="$waivers_dir/vale.ini" clean.md \
+    > "$waivers_dir/out.txt" 2> "$waivers_dir/err.txt" && echo 0 || echo "$?") > "$waivers_dir/status.txt"
+test "$(cat "$waivers_dir/status.txt")" -eq 2
+test ! -s "$waivers_dir/out.txt"
+grep -Fq 'Vale did not run' "$waivers_dir/err.txt"
 # The script does not judge an entry for a file outside the inputs or an entry of another
 # tool.
 {
@@ -397,32 +415,32 @@ test "$(cat "$waivers_dir/status.txt")" -eq 0
 test ! -s "$waivers_dir/out.txt"
 # An entry with a key missing, or with an unknown kind, stops the script before Vale runs.
 {
-    waiver docstring.jl ai-tells.StackedAnaphora 'A course of wires does not.'
-    waiver docstring.jl ai-tells.StackedAnaphora 'A course of wires does not.' reason
+    waiver docstring.jl Project.StackedAnaphora 'A course of wires does not.'
+    waiver docstring.jl Project.StackedAnaphora 'A course of wires does not.' reason
 } > "$waivers_dir/missing.toml"
 waived "$waivers_dir/missing.toml" docstring.jl
 test "$(cat "$waivers_dir/status.txt")" -ne 0
 test ! -s "$waivers_dir/out.txt"
-grep -Fq 'missing.toml: waiver 2 (ai-tells.StackedAnaphora in docstring.jl) has no key `reason`' "$waivers_dir/err.txt"
-waiver docstring.jl ai-tells.StackedAnaphora 'A course of wires does not.' | sed 's/"misfire"/"style"/' \
+grep -Fq 'missing.toml: waiver 2 (Project.StackedAnaphora in docstring.jl) has no key `reason`' "$waivers_dir/err.txt"
+waiver docstring.jl Project.StackedAnaphora 'A course of wires does not.' | sed 's/"misfire"/"style"/' \
     > "$waivers_dir/kind.toml"
 waived "$waivers_dir/kind.toml" docstring.jl
 test "$(cat "$waivers_dir/status.txt")" -ne 0
-grep -Fq 'kind.toml: waiver 1 (ai-tells.StackedAnaphora in docstring.jl): kind "style" is none of misfire, exception' \
+grep -Fq 'kind.toml: waiver 1 (Project.StackedAnaphora in docstring.jl): kind "style" is none of misfire, exception' \
     "$waivers_dir/err.txt"
 
 # waivers-added.jl prints a warning of GitHub Actions for each entry that a change adds to the
 # waiver file, and nothing when it adds none.
 added() { julia --startup-file=no "$root/.github/prose/waivers-added.jl" "$@"; }
-waiver docstring.jl ai-tells.StackedAnaphora 'A course of wires does not.' > "$waivers_dir/base.toml"
+waiver docstring.jl Project.StackedAnaphora 'A course of wires does not.' > "$waivers_dir/base.toml"
 test -z "$(added "$waivers_dir/base.toml" "$waivers_dir/base.toml")"
 {
     cat "$waivers_dir/base.toml"
     waiver clean.md Project.BannedTerms 'The result matches.'
-    waiver docstring.jl ai-tells.StackedAnaphora 'A centered circle'
+    waiver docstring.jl Project.StackedAnaphora 'A centered circle'
 } > "$waivers_dir/change.toml"
 test "$(added "$waivers_dir/base.toml" "$waivers_dir/change.toml")" = '::warning file=.github/waivers.toml,title=Waiver added::vale Project.BannedTerms in clean.md: Two sentences of one subject.
-::warning file=.github/waivers.toml,title=Waiver added::vale ai-tells.StackedAnaphora in docstring.jl: Two sentences of one subject.'
+::warning file=.github/waivers.toml,title=Waiver added::vale Project.StackedAnaphora in docstring.jl: Two sentences of one subject.'
 test -z "$(added "$waivers_dir/change.toml" "$waivers_dir/base.toml")"
 test -z "$(added "$waivers_dir/change.toml" "$waivers_dir/none.toml")"
 test "$(added "$waivers_dir/none.toml" "$waivers_dir/change.toml" | wc -l)" -eq 3
@@ -500,11 +518,13 @@ printf 'License CONTRACT\n' > "$scratch/repository/LICENSE"
 printf 'Generated prose.\n' > "$scratch/repository/docs/src/examples/example.md"
 printf '<p>Generated prose.</p>\n' > "$scratch/repository/docs/build/index.html"
 printf 'Maintained prose.\n' > "$scratch/repository/index.qmd"
+printf 'New prose.\n' > "$scratch/repository/new.md"
 git -C "$scratch/repository" add .gitignore LICENSE index.qmd
 git -C "$scratch/repository" add --force test/fixtures/reference/README.md
 (cd "$scratch/repository" && bash "$root/.github/prose/files.sh" "$scratch/selection")
 grep -Fxq test/fixtures/reference/README.md "$scratch/selection/vale-files.txt"
 grep -Fxq index.qmd "$scratch/selection/vale-files.txt"
+grep -Fxq new.md "$scratch/selection/vale-files.txt"
 grep -Fxq index.qmd "$scratch/selection/cspell-files.txt"
 grep -Fxq docs/src/examples/example.md "$scratch/selection/cspell-files.txt"
 grep -Fxq docs/build/index.html "$scratch/selection/vale-files.txt"
@@ -521,7 +541,6 @@ grep -Fq 'Unknown word (recieve)' "$scratch/ignored.log"
 # Both native reports remain readable after independent checker failures.
 test -s "$scratch/invalid.json"
 test -s "$scratch/spelling.log"
-test "$(grep -c 'steps.prose_tools.outcome.*steps.prose_inputs.outcome' "$root/.github/workflows/Docs.yml")" -eq 2
 grep -Fq 'if: ${{ success()' "$root/.github/workflows/Docs.yml"
 grep -Fq 'steps.docs_build.outcome' "$root/.github/workflows/Docs.yml"
 

@@ -2,7 +2,7 @@
     Formula(Val(:cigre2019); options...)
 
 Conductivity and relative permittivity of an earth layer as functions of the frequency, by
-the soil law of CIGRE Technical Brochure 781 [CIGRE2019](@cite).
+the relations of CIGRE Technical Brochure 781 [CIGRE2019](@cite).
 
 The relative permittivity and the conductivity of the layer at the frequency ``f`` are
 
@@ -18,7 +18,7 @@ where
 - ``\\sigma_\\mathrm{low}`` is the conductivity of the layer \\[S/m\\],
 - ``f`` is the frequency \\[Hz\\], and
 - ``\\varepsilon_\\mathrm{high}``, ``a``, ``b``, ``c``, ``d`` and ``e`` are the options of
-  the law.
+  the relations.
 
 A computation warns outside 100 Hz to 4 MHz.
 
@@ -33,9 +33,9 @@ A computation warns outside 100 Hz to 4 MHz.
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(electric, f)` returns the electrical properties described by the relation at `f`.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:cigre2019})
@@ -47,18 +47,16 @@ function defaults(::Type{Formula{:cigre2019}})
 end
 domain(::Formula{:cigre2019}) = (frequencies = 100.0 .. 4.0e6,)
 
-validate(formula::Formula{:cigre2019}, ::Type{EarthLayer}) = formula
-
-function (formula::Formula{:cigre2019})(layer::EarthLayer{T}, f::T) where {T <: Real}
+function (formula::Formula{:cigre2019})(electric::Electric{T}, f::T) where {T <: Real}
     ε_high = convert(T, formula.options.epsilon_high)
     a = convert(T, formula.options.epsilon_scale)
     b = convert(T, formula.options.epsilon_sigma_exponent)
     c = convert(T, formula.options.epsilon_frequency_exponent)
     d = convert(T, formula.options.sigma_scale)
     e = convert(T, formula.options.sigma_frequency_exponent)
-    σ_low = inv(layer.rho)
+    σ_low = inv(electric.ρ)
     ε_r = ε_high + a * σ_low^b * f^c
     σ = σ_low + d * σ_low^b * f^e
     ρ = inv(σ)
-    return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

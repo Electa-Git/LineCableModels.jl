@@ -123,13 +123,13 @@ Angular current or charge distributions, omitted in the cylindrical approximatio
 
 ### Complete matrices
 
-Let ``\mathbf Z_{\mathrm{env}}`` and ``\mathbf P_{\mathrm{env}}`` be the matrices of the shared medium outside the individual cable boundaries. The complete matrices are
+Let ``\mathbf Z_{\mathrm{ext}}`` and ``\mathbf P_{\mathrm{ext}}`` be the matrices of the shared medium outside the individual cable boundaries. The complete matrices are
 
 ```math
 \boxed{
 \begin{aligned}
-\mathbf Z&=\mathbf B+\mathbf S\mathbf Z_{\mathrm{env}}\mathbf S^{\mathsf T},\\
-\mathbf P&=\mathbf D+\mathbf S\mathbf P_{\mathrm{env}}\mathbf S^{\mathsf T}.
+\mathbf Z&=\mathbf B+\mathbf S\mathbf Z_{\mathrm{ext}}\mathbf S^{\mathsf T},\\
+\mathbf P&=\mathbf D+\mathbf S\mathbf P_{\mathrm{ext}}\mathbf S^{\mathsf T}.
 \end{aligned}
 }
 ```
@@ -141,40 +141,132 @@ Under the lossless potential-coefficient convention,
 ```math
 \boxed{
 \mathbf Y=j\omega
-\left(\mathbf D+\mathbf S\mathbf P_{\mathrm{env}}\mathbf S^{\mathsf T}\right)^{-1}.
+\left(\mathbf D+\mathbf S\mathbf P_{\mathrm{ext}}\mathbf S^{\mathsf T}\right)^{-1}.
 }
 ```
 
 Inversion applies to the full sum. In general, independently inverting the local and external potential blocks and adding their admittances does not recover ``\mathbf Y``.
 
-## Assembly
+## Local blocks of a cable
 
 In the coaxial formulation, the local blocks ``\mathbf B_j`` and ``\mathbf D_j`` of each
 cable are computed by two methods. The surface impedances of the conductors and the magnetic
-terms of the dielectric intervals are assembled into ``\mathbf B_j`` by the loop recursion.
+terms of the dielectric layers are assembled into ``\mathbf B_j`` by the loop recursion.
 ``\mathbf D_j`` is computed with the formula
 [`:series`](@ref LineCableModels.Engine.Shunt.Formula(::Val{:series})), by the series chain
-of the potential coefficients of the layers. ``\mathbf Z_{\mathrm{env}}`` and
-``\mathbf P_{\mathrm{env}}``, the matrices `Zg` and `Pg` by cable, are given by the
-earth-return formula, as described in [Earth return](earth.md).
+of the potential coefficients of the layers. ``\mathbf Z_{\mathrm{ext}}`` and
+``\mathbf P_{\mathrm{ext}}``, the matrices `Zg` and `Pg`, are given by the earth-return
+formula, as described in [Earth return](earth.md).
 
-A cable can contain cables in the bore of a conductor, such as three cores in a steel pipe.
-Each loop of the chain of the bore then includes the currents of these members, and the gap
-around each member contributes its own terms. At order 0 they are the logarithms of the distances between the axes.
-Above order 0, the image fields of each member and of the bore, induced by the field of the
-other currents around them, are included [Hoidalen2025](@cite). These image fields account for
-the proximity. The option `order` of the
-formulas is the highest order retained.
+A cable can contain cables, such as three cores in a steel pipe or in one jacket. Each loop of
+the chain around them then includes the currents of these members, and the gap around each
+member contributes its own terms. At order 0 they are the logarithms of the distances between
+the axes. Above order 0, the image fields of each member, of the bore and of the medium around
+the cable, induced by the field of the other currents or charges, are included
+[Hoidalen2025](@cite). In the impedances, their sources are the
+[`SurfaceCurrent`](@ref LineCableModels.Engine.SurfaceCurrent) of each conductor, which is the proximity
+effect. In the potential coefficients, they are the
+[`BoundaryCharge`](@ref LineCableModels.Engine.BoundaryCharge) of each conductor, which is an
+equipotential. The same Green's function [`Λ`](@ref LineCableModels.Engine.Λ) relates the sources on the
+outlines in both cases.
 
-The members of a cable that has no conductor around them are cables of their own, each with
-its own earth return.
+The number of orders is determined by the surfaces that reflect the field. An interface between two
+media with the constants ``\kappa`` and ``\kappa'`` reflects the fraction
+
+```math
+\rho = \frac{\left| \kappa - \kappa' \right|}{\kappa + \kappa'}
+```
+
+of the field, where the constant is the relative permeability for the currents and the relative
+permittivity for the charges. For a conductor, ``\rho = 1``. For two surfaces of the
+radii ``a`` and ``b``, with their axes at the distance ``\delta``, the image that both have reflected
+``k`` times has the amplitude ``(\rho_a \rho_b)^k``. On the circle of the radius ``a``, its harmonics
+decrease with the order ``n`` as ``q_k^n``, where
+
+```math
+q_k \le e^{-\eta}, \qquad
+\cosh \eta = \frac{\left| \delta^2 + a^2 - b^2 \right|}{2 \delta a}.
+```
+
+The number of orders of that circle is the least ``N`` that satisfies ``(\rho_a \rho_b)^k q_k^N \le 10^{-3}``
+for every ``k``. As the gap between two conductors decreases to zero, ``\eta`` vanishes and ``N``
+increases without limit. For two dielectric surfaces in contact, ``N`` is finite, because the amplitude of
+the images decreases with ``k``. The function [`orders`](@ref LineCableModels.Engine.orders) evaluates this
+condition for each pair of surfaces of different members, and of a member and the bore. The option `order`
+of the formulas replaces the numbers that it returns.
+
+The current and the charge of a conductor whose outline is not a circle, such as a flat bar or a
+sector-shaped core, are computed on straight segments of the outline, with a uniform density on each. The function
+[`segments`](@ref LineCableModels.DataModel.segments) returns them, with the shortest ones at the corners,
+where the density is highest. The coefficient between two segments is the mean of the same Green's function
+over both, which has a closed form. Equivalent surface currents are used for the
+series impedance of round conductors in [PatelGustavsen2013](@cite), and of conductors of any cross-section in
+[PatelTriverio2016](@cite). All the segments of a conductor are at one potential, and the solution satisfies
+
+```math
+\left( z \boldsymbol\Lambda + \mathbf D \right) \mathbf q = \mathbf v, \qquad
+\sum_i q_i = Q,
+```
+
+where ``\mathbf q`` is the vector of the currents or the charges of the segments, ``z`` is the constant of the
+medium between the conductors, ``\boldsymbol\Lambda`` is the matrix of the Green's function, ``\mathbf v`` has one
+value for all the segments of a conductor, and ``Q`` is the total current or charge of a conductor. For the
+charges, ``\mathbf D`` contains the potential coefficients of the insulation of each conductor. For the currents,
+it is the impedance of the metal between the segments, which is derived from the Green's function of the metal
+in [Conductors](conductors.md). In a circle beside these segments, the number of orders is
+
+```math
+N = \frac{\ln (100\, \rho)}{2 \left| \ln (d / a) \right|},
+```
+
+where ``a`` is the radius of the circle and ``d`` is the distance from its axis to the nearest segment.
+
+The capacitances of sector-shaped cores side by side in a round enclosure are obtained in closed
+form [Dickinson1997](@cite), under the conditions of [`gaps`](@ref LineCableModels.Engine.gaps). Other sector-shaped
+cores have their charge on segments. In the impedances, a conductor of another outline that has a bore is represented by
+an equivalent circle, with the current on the axis. An enclosure that is not round is represented by an
+equivalent circle in both matrices.
+
+Dielectrics of one relative permeability are one medium for the magnetic field. For the
+impedances, the cores of a cable without metal are then members of the pipe or of the sheath
+around that cable. The method [`magnetic`](@ref LineCableModels.DataModel.magnetic) returns
+these members.
 
 ```@meta
 CurrentModule = LineCableModels.Engine
 ```
 
 ```@docs
-impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers, input::CoaxialInput{T}) where {T <: Real}
+impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, state) where {T}
+potential!(shunt::Shunt.Formula{:series}, Pin::AbstractMatrix, state)
+assemble!(M::AbstractMatrix{Complex{T}}, source::Union{SurfaceCurrent{T}, BoundaryCharge{T}}, formulas::Tuple, cable::CableData{T}, around::Complex{T}, state) where {T <: Real}
+SurfaceCurrent
+BoundaryCharge
+BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}, cable::CableData{T}, order, N::Int) where {T <: Real}
+Λ(target::Circular, source::Circular, bore::Circular)
+Λ(n::Int, target::Circular, source::Circular, bore::Circular)
+Λ(n::Int, target::Circular, m::Int, source::Circular, bore::Circular)
+Λ(target::Segment, source::Segment, bore::Circular)
+Λ(places::Vector, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
+primitive
+displacement
+spread!
+evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge}, formulas::Tuple, cable::CableData, z::Complex, around::Complex, state)
+evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge}, formulas::Tuple, cable::CableData, around::Complex, state)
+series!
+gaps
+across
+loaded
+```
+
+```@docs
+orders
+surfaces
+reflection
+conducts
+screened
+electrode
+outlines
 ```
 
 ```@docs
@@ -198,129 +290,39 @@ Order = [:constant, :type, :function]
 Private = false
 ```
 
-## Reductions
+## Bundle reduction
 
-The reductions are applied to the assembled matrices in order. The conductors that share a
-connection index are first merged by the bundle, and the conductors at zero voltage are then
-removed by the Kron elimination. When selected, the ideal transposition is applied to `Z` and `Y` after the
-admittance is computed. In the elimination and in the inversion of the reduced potential
-coefficients, the matrices are factored by `factorize!`.
+The conductors that share a connection index form one conductor, the bundle, and the reduction is
+applied to the assembled matrices. The conductors of a bundle have equal voltages. The voltage of each
+less that of the first is zero, and its row is removed by Kron reduction. In this reduction
+and in the inversion of the reduced potential coefficients, the matrices are factored by `factorize!`.
 
 ```@docs
-reductions
-bundle!
-eliminate!
+BundleReduction
+evaluate!(reduction::BundleReduction, M::AbstractMatrix)
+KronReduction
+evaluate!(reduction::KronReduction, M::AbstractMatrix)
 factorize!
-initialize_buffers(::typeof(eliminate!), ::Type{T}, kept::AbstractVector{Int}, eliminated::AbstractVector{Int}) where {T <: Real}
-transposition!
+initialize_buffers(::Type{T}, system::CableSystem) where {T <: Real}
 ```
 
-## Scan
+## Frequency scan
 
-The computation of [`LCMBackend`](@ref) evaluates the formulas at each frequency and writes
-`Z` and `Y`:
+The computation of [`LCMBackend`](@ref) is one state, from [`init`](@ref) to its record. At
+each frequency, [`step!`](@ref) evaluates the formulas and writes `Z` and `Y`, and
+[`solve!`](@ref) returns the record after the last frequency. Called with two destinations,
+the state writes `Z` and `Y` at a sample:
 
 ```@docs
-solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace::NamedTuple, problem::LineParametersProblem{T}, input::CoaxialInput{T}, formulation::CoaxialFormulation, buffers, options::ComputationOptions) where {T <: Real}
-solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s, options) where {T <: Real}
+Computation
+init(problem::LineParametersProblem, formulation::CoaxialFormulation, options::ComputationOptions{LCMBackend})
+Computation(problem::LineParametersProblem{T}, input::NamedTuple, formulation::CoaxialFormulation{Tuple{}}, buffers, options::ComputationOptions{LCMBackend}) where {T <: Real}
+step!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
+Computation(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, sample::NamedTuple) where {T <: Real}
+solve!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
 ```
 
-At a point of the modal solve, the engine writes the modal matrix of the line. The term of each
-earth-return formula in the modal equation is written by its method of `modal!`:
-
-```@docs
-modal!
-modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers, input::CoaxialInput, media, s, options)
-modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix, buffers, input::CoaxialInput, media, s, options)
-```
-
-From one frequency to the next, the modes are continued with a formula of the slot `modes`.
-Each formula returns the eigenpairs of ``\mathbf Y \mathbf Z`` in the order of the predicted
-ones:
-
-```@docs
-Modes
-```
-
-```@eval
-Main.formulas(Main.LineCableModels.Engine.Modes)
-```
-
-```@autodocs
-Modules = [Modes]
-Pages = ["modes/$(id).jl" for id in Modes.FORMULAS]
-Order = [:type]
-```
-
-```@autodocs
-Modules = [Modes]
-Pages = ["modes/Modes.jl"]
-Order = [:constant, :type, :function]
-Private = false
-```
-
-With a formula in the slot `modes`, `compute` follows the modes along the frequencies. At each
-frequency of the scan, `predictor` predicts each mode from its accepted points, and `modes`
-returns the candidates from the predicted ones. `root` finds each solved mode. The methods of
-`solve!` on the modes compute `Z` and `Y` at the frequency.
-
-### Roots of the modal equation
-
-Where the loop solves ``\Gamma_x``, ``\Gamma_x = \Gamma``, and the modal equation of the line
-[Wait1972](@cite), [Bridges1988](@cite) is
-
-```math
-\det\left(\mathbf Z(\Gamma) - \Gamma^2 \mathbf Y(\Gamma)^{-1}\right) = 0.
-```
-
-The modes of the line are stored in the field `roots` of [`PropagationParameters`](@ref), one
-per conductor. Their field decays fast
-away from the conductors [Olsen2000](@cite), and their currents return through the earth. At low frequency, where
-``\Gamma^2`` is small against ``\gamma_2^2`` in the earth, they reduce to the quasi-TEM modes
-of Carson's line [Carson1926](@cite), [Wait1972](@cite), [Olsen2000](@cite). The loop
-continues them from the eigenpairs of ``\mathbf Y \mathbf Z`` at ``\Gamma_x = 0``. On a
-symmetric pair they are the ground mode and the metallic mode [Bridges1988](@cite). `Z`, `Y`,
-`Yc` and `H` are computed from these roots.
-
-The modal equation has other roots. One lies near the pole of the reflection coefficient of the air-earth
-interface for TM waves, at
-
-```math
-\Gamma^2 = b = \frac{\gamma_1^2 \gamma_2^2}{\gamma_1^2 + \gamma_2^2}.
-```
-
-That pole corresponds to the Zenneck wave of a flat interface [Zenneck1907](@cite),
-[Sommerfeld1909](@cite), [Wait1970](@cite). Near it the modal matrix grows as
-``1/\sqrt{b - \Gamma^2}`` [Olsen1978](@cite). Above a lossy earth, a discrete root attached to
-the interface lies near the pole [Olsen1978](@cite), [Bridges1988](@cite). Its attenuation is
-much less than that of the modes of the line, and a gap source excites it weakly
-[Bridges1988](@cite).
-
-A suitable source can excite any discrete mode [Kuester1978](@cite). For a pair of wires, two
-roots lie near the pole [Bridges1988](@cite). One of them is proper over a small band of
-frequencies alone. Elsewhere it lies on an improper Riemann sheet, where its field grows away
-from the line. Its residue contributes little to the current [Bridges1988](@cite). For a conductor in the earth, Bridges expects a source to excite such
-roots weakly [Bridges1995](@cite).
-
-The loop does not seek the roots near the pole. As the height or the frequency changes, a mode
-of the line and the root near the pole can exchange their character [Olsen1978](@cite),
-[Bridges1988](@cite). The loop follows each mode by continuity from low frequency.
-
-The functions of the loop:
-
-```@docs
-solve
-solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, roots::NamedTuple{(:Γ, :Ti)}, trace::NamedTuple, problem::LineParametersProblem{T}, input, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, options::ComputationOptions) where {T <: Real}
-predictor
-modes
-root
-roots
-objective
-secant
-newton
-solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ, Ti, ::Union{Number, EarthLayer}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
-solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ, Ti, ::Tuple{}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
-```
+The modes of the line are described in [Modal analysis](modes.md).
 
 The recipes of the formulation and the programmatic methods of the formulas are methods of these
 functions of the engine. A method of a formula has the formula as its first argument.
@@ -328,11 +330,11 @@ functions of the engine. A method of a formula has the formula as its first argu
 ```@docs
 impedance!
 potential!
-to_buffer!
-to_buffer!(formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, f, θ) where {T <: Real}
-from_buffer
+evaluate!
+stepfrequency!(state::Computation{<:CoaxialFormulation}, f::Real, media::NTuple{2, Medium})
 initialize_buffers
-initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem, input::CoaxialInput{T}) where {T <: Real}
+initialize_buffers(::AbstractFormula, cables, buffers)
+initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem{T}, input::NamedTuple) where {T <: Real}
 admittivity
 admittivity(rho::Real, eps_r::Real, s::Complex)
 admittivity(formulation::Union{CoaxialFormulation, FEM}, material::Material{T, :insulator}, f, θ) where {T <: Real}

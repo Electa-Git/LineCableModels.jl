@@ -18,9 +18,14 @@
     @test_throws "gives no impedance!" CoaxialFormulation(earth_impedance = :ideal)
     # The earth shields the buried wire of the mixed pair.
     mixed = Dict(REFERENCES)["mixed_bare_wires"]
-    input = Engine.CoaxialInput(mixed, CoaxialFormulation().options)
+    (; cables) = coaxial_input(mixed)
     formula = Engine.EarthReturn.Formula(Val(:ideal))
     s = im * (2π * 50.0)
-    @test iszero(formula(Val(:P), 2, 2, (;), input, mixed.earth.layers, s))
-    @test iszero(formula(Val(:P), 1, 2, (;), input, mixed.earth.layers, s))
+    sample = (; f = 50.0,
+        media = Engine.init(mixed, CoaxialFormulation(),
+            LineCableModels.ComputationOptions(Engine.LCMBackend, CoaxialFormulation)).media,
+        Γ = zero(s),
+        κ = ())
+    @test iszero(formula(Val(:P), 2, 2, (;), cables, sample, s))
+    @test iszero(formula(Val(:P), 1, 2, (;), cables, sample, s))
 end

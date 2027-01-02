@@ -1,76 +1,53 @@
 using Gmsh: gmsh
-using LineCableModels.Engine: admittivity, reductions, μ₀
+using LineCableModels.Engine: admittivity, μ₀
 
 @testset "Gmsh field model" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
-    FieldModel, Strand = extension.FieldModel, extension.Strand
+    FieldModel = extension.FieldModel
     formulation = FEM()
     facts = Dict(
-        "two_bare_wires" => (2, 1, 0, Symbol[], [false, false]),
-        "two_insulated_wires" => (4, 2, 2,
-            [:core_insulation, :core_insulation], [false, false]),
-        "coaxial_circular_strands" => (85, 5, 5,
-            [:core_semicon_inner, :core_insulation, :core_semicon_outer,
-                :sheath_bedding, :armour_jacket], [false]),
-        "coaxial_rectangular_strands" => (85, 5, 5,
-            [:core_semicon_inner, :core_insulation, :core_semicon_outer,
-                :sheath_bedding, :armour_jacket], [false]),
-        "overhead_bare_wires" => (2, 1, 0, Symbol[], [true, true]),
-        "mixed_bare_wires" => (2, 1, 0, Symbol[], [true, false]),
-        "one_bare_wire" => (1, 1, 0, Symbol[], [true]),
-        "one_insulated_sector" => (3, 2, 0, Symbol[], [false]),
-        "milliken_solid_segments" => (81, 5, 7,
-            [:binder, :semicon_inner, :xlpe, :semicon_outer, :bedding_inner,
-                :bedding_outer, :jacket], [false]),
-        "three_insulated_sectors" => (39, 3, 1, [:jacket], [false]),
-        "three_cores_steel_pipe" => (9, 4, 4,
-            [:a_insulation, :b_insulation, :c_insulation, :jacket], [false]))
-    # Per case, the copies of a repeat by tag and count: the regions whose construction is a
-    # `Strand`.
-    coaxial = [:core_strands_1 => 6, :core_strands_2 => 12, :core_strands_3 => 18,
-        :armour_wires => 40]
-    strands = Dict("coaxial_circular_strands" => coaxial,
-        "coaxial_rectangular_strands" => coaxial,
-        "milliken_solid_segments" => [:segment => 6, :screen => 65],
-        "three_insulated_sectors" => [:neutral_wires => 30])
+        "two_bare_wires" => (2, 1, [false, false]),
+        "two_insulated_wires" => (4, 2, [false, false]),
+        "coaxial_circular_strands" => (85, 5, [false]),
+        "coaxial_rectangular_strands" => (85, 5, [false]),
+        "overhead_bare_wires" => (2, 1, [true, true]),
+        "mixed_bare_wires" => (2, 1, [true, false]),
+        "one_bare_wire" => (1, 1, [true]),
+        "one_insulated_sector" => (3, 2, [false]),
+        "milliken_solid_segments" => (106, 5, [false]),
+        "three_insulated_sectors" => (39, 3, [false]),
+        "three_cores_steel_pipe" => (9, 4, [false]))
     @testset "$case" for (case, reference) in REFERENCES
-        regions, groups, layers, expected_layers, air = facts[case]
+        placed, groups, air = facts[case]
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature,
             frequencies = reference.frequencies[1:10:end])
         model = FieldModel(problem, formulation)
-        @test length(model.material) == length(problem.system.regions) == regions
-        @test model.label == reductions(problem.system, FEM().options).label
-        @test length(model.label) == length(problem.system.terminals)
+        @test length(model.material) == length(model.regions) == placed
         @test model.air == air
         @test length(model.materials) == groups
-        @test count(model.layer) == layers
-        @test [region.source.tag for region in problem.system.regions[findall(model.layer)]] ==
-              expected_layers
-        copies = findall(==(Strand()), model.construction)
-        tags = [region.source.tag for region in problem.system.regions[copies]]
-        @test [tag => count(==(tag), tags) for tag in unique(tags)] ==
-              get(strands, case, Pair{Symbol, Int}[])
     end
 
-    copper = Material(:conductor, Inf)
+    copper = Material(:conductor; electric = (; rho = Inf))
     design = build(CableDesign, "wire",
-        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+        Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
     system = build(CableSystem, [design, design],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
-    problem = LineParametersProblem(system, homogeneous(rho = 0.1);
+        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires")
+    problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1));
         frequencies = last(first(REFERENCES)).frequencies[1:10:end])
     @test_throws DomainError FieldModel(problem, formulation)
 
     reference = last(first(REFERENCES))
     system = build(CableSystem, reference.system.designs,
-        [Placement(0.0, -support(reference.system.designs[1].outer)),
+        [Placement(0.0, -far(boundary(reference.system.designs[1]))),
             reference.system.placements[2]];
-        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
+        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires")
     problem = LineParametersProblem(system, reference.earth;
         frequencies = reference.frequencies[1:10:end])
-    @test_throws DomainError FieldModel(problem, formulation)
+    # The wire that touches the ground surface lies 1e-3 of its radius under it in the model.
+    @test first(FieldModel(problem, formulation).problem.system.placements).y ≈
+          -1.001far(boundary(reference.system.designs[1])) rtol = 1e-12
     # The frequency, the wavenumbers and the equivalent earth of a sample are on the command
     # line of its processes, not in the model data. One model serves every sample of a
     # computation, with or without transverse wavenumbers.
@@ -86,20 +63,20 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             @test !any(contains(r"Frequenc|Gamma|Kappa|Continued|Earth"), lines)
         end
     end
-    # The native file of a constitutive law and the formula of the package are one law. Gmsh's
-    # parser evaluates the file from the model data, at a temperature away from the reference.
-    # It evaluates the admittivity and the permeability of the air and of the earth from the
-    # numbers of a process.
-    @testset "the native files evaluate the laws of the formulation: $case" for (
+    # The native file of a constitutive relation and the formula of the package are one
+    # relation. Gmsh's parser evaluates the file from the model data, at a temperature away
+    # from the reference. It evaluates the admittivity and the permeability of the air and
+    # of the earth from the numbers of a process.
+    @testset "the native files evaluate the relations of the formulation: $case" for (
         case, reference) in REFERENCES
 
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = 65.0, frequencies = reference.frequencies[1:25:end])
         library = joinpath(pkgdir(LineCableModels), "ext", "LineCableModelsGmshExt", "getdp")
-        @testset "$law" for law in (:lossless, :lossy)
-            formulation = FEM(insulation_admittance = law, semicon_admittance = law)
+        @testset "$relation" for relation in (:lossless, :lossy)
+            formulation = FEM(
+                insulation_admittance = relation, semicon_admittance = relation)
             model = FieldModel(problem, formulation)
-            equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
             mktempdir() do directory
                 mkpath(joinpath(directory, "input"))
                 extension.make_getdp(directory, model, ComputationOptions(GmshBackend, FEM))
@@ -109,30 +86,30 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
                     "Include \"$data\";\nInclude \"$(joinpath(library, "parameters.pro"))\";\n")
                 gmsh.initialize(String[], false, false)
                 try
-                    for (k, f) in enumerate(problem.frequencies)
+                    for f in problem.frequencies
                         gmsh.parser.clear()
-                        earth = equivalent[k]
+                        media = formulation.equivalent_earth(
+                            problem.earth, formulation.earth_properties, f)
+                        earth = last(media)
                         for (name, number) in (("FrequencyHz", f), ("GammaRe", 0.0),
-                            ("GammaIm", 0.0), ("EarthSigma", inv(earth.rho)),
-                            ("EarthEpsR", earth.eps_r), ("EarthMuR", earth.mu_r))
+                            ("GammaIm", 0.0), ("EarthSigma", inv(earth.ρ)),
+                            ("EarthEpsR", earth.εᵣ), ("EarthMuR", earth.μᵣ))
                             gmsh.parser.setNumber(name, [number])
                         end
                         gmsh.parser.parse(entry)
-                        s = im * (2 * π * f)
-                        media = (first(problem.earth.layers), earth)
                         @test complex.(gmsh.parser.getNumber("FEMMediumYRe"),
                             gmsh.parser.getNumber("FEMMediumYIm")) ==
-                              [admittivity(medium, s) for medium in media]
+                              [medium.ŷ for medium in media]
                         @test gmsh.parser.getNumber("FEMMediumMu") ==
-                              [μ₀ * medium.mu_r for medium in media]
-                        for (r, region) in enumerate(problem.system.regions)
+                              [μ₀ * medium.μᵣ for medium in media]
+                        for (r, region) in enumerate(regions(problem.system))
                             g = model.material[r]
                             ŷ = complex(only(gmsh.parser.getNumber("MaterialYRe_$g")),
                                 only(gmsh.parser.getNumber("MaterialYIm_$g")))
                             @test ŷ ≈
-                                  admittivity(formulation, region.source.material, f, 65.0) rtol=4eps()
+                                  admittivity(formulation, region.material, f, 65.0) rtol=4eps()
                             @test only(gmsh.parser.getNumber("MaterialMu_$g")) ==
-                                  μ₀ * region.source.material.mu_r
+                                  μ₀ * region.material.electric.μᵣ
                         end
                     end
                 finally
@@ -141,17 +118,19 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             end
         end
     end
-    @testset "a magnetic earth and a scan outside a law warn" begin
-        polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
-        metal = Region(:core_metal, Circular(0.0425), Material(:conductor, 1.7241e-8))
+    @testset "a magnetic earth and a scan outside a relation warn" begin
+        polymer = Material(:insulator;
+            electric = (; rho = 1.0e14, eps_r = 2.3, tan_delta = 1.0e-3))
+        metal = Solid(:core_metal, Circular(0.0425), Material(:conductor;
+            electric = (; rho = 1.7241e-8)))
         design = build(CableDesign, "insulated_wire", Terminal(:core, metal),
-            Region(:core_insulation, Offset(1.0e-3), polymer))
+            Solid(:core_insulation, offset(metal, 1.0e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires",
-            line_length = 1.0)
-        earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 2.0, 5.0),
-            EarthLayer(50.0, 5.0, 1.0)))
+            connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires")
+        earth = EarthModel((EarthLayer(electric = (; rho = Inf)),
+            EarthLayer(electric = (; rho = 100.0, eps_r = 10.0, mu_r = 2.0), thickness = 5.0),
+            EarthLayer(electric = (; rho = 50.0, eps_r = 5.0))))
         problem = LineParametersProblem(system, earth; frequencies = [1.0, 1.0e3])
         formulation = FEM(earth_properties = :alipio2014, equivalent_earth = :xue2021)
         @test_logs (:warn,
@@ -159,6 +138,6 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             "the computation has frequencies in 1.0 .. 1000.0") (:warn,
             "the formula :xue2021 holds for mu_r_earth in 1.0 .. 1.0; " *
             "the computation has mu_r_earth in 1.0 .. 2.0") LineCableModels.validate(
-            LineCableModels.domain(problem, formulation.options), formulation)
+            LineCableModels.domain(problem), formulation)
     end
 end

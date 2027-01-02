@@ -2,10 +2,10 @@
 $(TYPEDEF)
 
 Store the line parameters of a problem: the series impedance and the shunt admittance per
-unit length of the retained conductors at each frequency. Each row has the label of its
-conductor, and the record stores the formulation by which it was computed and the length of
-the line. The constructor warns once where the series impedance is not passive at some
-frequency.
+unit length of the conductors at each frequency. A bundle is one conductor. Each row has the
+label of its conductor, and the record stores the formulation by which it was computed. The
+grounding of conductors, the transposition of phases and the length are given to a line model, such
+as [`ExactPi`](@ref LineCableModels.Engine.LineModels.ExactPi).
 
 $(TYPEDFIELDS)
 """
@@ -17,12 +17,10 @@ struct LineParameters{T <: Real, F <: AbstractFormulation, N <: NamedTuple}
     "Frequencies of the scan \\[Hz\\]."
     frequencies::Vector{T}
     """
-    Label of each retained conductor: `cable:<i>:<terminal>`, or the labels of a bundle
+    Label of each conductor: `cable:<i>:<terminal>`, or the labels of a bundle
     joined by `+`.
     """
     terminals::Vector{String}
-    "Length of the line \\[m\\]."
-    line_length::T
     "Formulation by which the result was computed."
     formulation::F
     """
@@ -31,73 +29,22 @@ struct LineParameters{T <: Real, F <: AbstractFormulation, N <: NamedTuple}
     trace has one type on every backend, whether or not the computation records the
     matrices.
 
-    - `Z` \\[Ω/m\\] and `P` \\[m/F\\]: by conductor, before the bundle and Kron reductions.
+    - `Z` \\[Ω/m\\] and `P` \\[m/F\\]: by conductor, before the bundle reduction.
     - `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\]: inside the cables, by conductor.
-    - `Zg` \\[Ω/m\\] and `Pg` \\[m/F\\]: of the earth return, by cable.
+    - `Zg` \\[Ω/m\\] and `Pg` \\[m/F\\]: of the earth return, by cable. For a cable without metal
+      around its members, `Zg` has one row per member.
 
     [`GmshBackend`](@ref) records `Z` and `P`, and its other four arrays are empty.
     """
     trace::N
     function LineParameters{T}(Z::Array{Complex{T}, 3}, Y::Array{Complex{T}, 3},
-            frequencies::Vector{T}, terminals::Vector{String}, line_length::T,
-            formulation::F,
-            trace::N
+            frequencies::Vector{T}, terminals::Vector{String},
+            formulation::F, trace::N
     ) where {T <: Real, F <: AbstractFormulation, names,
             N <: NamedTuple{names, <:Tuple{Vararg{Array{Complex{T}, 3}}}}}
-        return validate(new{T, F, N}(
-            Z, Y, frequencies, terminals, line_length, formulation, trace))
+        return new{T, F, N}(
+            Z, Y, frequencies, terminals, formulation, trace)
     end
-end
-
-# Z and Y are square, of one size, with one slice per frequency and one label per row, and
-# finite. A Z that is not passive at some frequency warns once.
-function validate(result::LineParameters)
-    n = size(result.Z, 1)
-    size(result.Z) == (n, n, length(result.frequencies)) &&
-    size(result.Y) == size(result.Z) ||
-        throw(DimensionMismatch("LineParameters.Z and Y must be n × n × " *
-                                "$(length(result.frequencies)), one slice per frequency; " *
-                                "received $(size(result.Z)) and $(size(result.Y))"))
-    length(result.terminals) == n || throw(DimensionMismatch(
-        "LineParameters.terminals must label the $n rows of Z; received " *
-        "$(length(result.terminals)) labels"))
-    for matrix in result.trace
-        isempty(matrix) || size(matrix, 3) == length(result.frequencies) ||
-            throw(DimensionMismatch("LineParameters.trace arrays must have " *
-                                    "$(length(result.frequencies)) slices, one per frequency; " *
-                                    "received $(size(matrix))"))
-    end
-    all(isfinite, result.Z) ||
-        throw(DomainError(result.Z, "LineParameters.Z must be finite"))
-    all(isfinite, result.Y) ||
-        throw(DomainError(result.Y, "LineParameters.Y must be finite"))
-    # Z is passive at a frequency where the Hermitian part of its slice has no negative
-    # eigenvalue. The check divides entry (i, j) of that part by √(|Z_ii| |Z_jj|). H is the
-    # result plus `margin` times the identity, with `margin` the tolerance at one. H has a
-    # Cholesky factor where the least eigenvalue of the scaled part exceeds -margin.
-    H = Matrix{typeof(nominal(zero(eltype(result.Z))))}(undef, n, n)
-    margin = tolerance(one(real(eltype(H))))
-    nonpassive = Int[]
-    for k in axes(result.Z, 3)
-        Z = view(result.Z,:,:,k)
-        for j in 1:n
-            for i in 1:n
-                H[i, j] = (nominal(Z[i, j]) + conj(nominal(Z[j, i]))) / 2 /
-                          sqrt(abs(nominal(Z[i, i])) * abs(nominal(Z[j, j])))
-            end
-        end
-        for i in 1:n
-            H[i, i] += margin
-        end
-        isposdef!(Hermitian(H)) || push!(nonpassive, k)
-    end
-    isempty(nonpassive) ||
-        @warn "the series impedance Z is not passive at $(length(nonpassive)) of " *
-              "$(length(result.frequencies)) frequencies, from " *
-              "$(nominal(result.frequencies[first(nonpassive)])) Hz to " *
-              "$(nominal(result.frequencies[last(nonpassive)])) Hz; the results may be " *
-              "nonphysical"
-    return result
 end
 
 """
@@ -105,7 +52,7 @@ $(TYPEDEF)
 
 Store a line in its modes. The record stores the line parameters and the roots of the modal
 equation, the modes of the line, one per conductor. It also stores the characteristic
-admittance of the line and the propagation of its currents over its length. The voltage
+admittance of the line. The voltage
 vectors of the modes are
 ``\\mathbf T_v = \\mathbf Z \\mathbf T_i \\boldsymbol\\Gamma^{-1}``, with ``\\mathbf T_i`` the
 current vectors and ``\\boldsymbol\\Gamma`` the propagation constants of `roots`. At a
@@ -120,7 +67,6 @@ $(TYPEDFIELDS)
 """
 struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
     R <: NamedTuple{(:Γ, :Ti)}, C <: AbstractArray{<:Complex, 3},
-    D <: AbstractArray{<:Complex, 3},
     S <: NamedTuple{(:relative_step, :evaluations, :halvings, :accepted)}}
     """
     Series impedance and shunt admittance of the line, at the frequencies where they are
@@ -142,12 +88,6 @@ struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
     """
     Yc::C
     """
-    Propagation of the currents over the length ``\\ell`` of the line,
-    ``\\mathbf T_i e^{-\\boldsymbol\\Gamma \\ell} \\mathbf T_i^{-1}``, one matrix per frequency
-    of `parameters`.
-    """
-    H::D
-    """
     The steps of the loop of the modes by mode and frequency. The arrays are empty where the
     computation did not record them. `relative_step` is the relative step of the search at the
     candidate of the mode, zero for an eigenpair. `evaluations` is the number of
@@ -166,37 +106,33 @@ frequency of `parameters`, with ``\\mathbf T_i`` the current vectors and
 
 ```math
 \\mathbf Y_c = \\mathbf T_i \\left(\\mathbf Z \\mathbf T_i
-\\boldsymbol\\Gamma^{-1}\\right)^{-1}, \\qquad
-\\mathbf H = \\mathbf T_i e^{-\\boldsymbol\\Gamma \\ell} \\mathbf T_i^{-1},
+\\boldsymbol\\Gamma^{-1}\\right)^{-1}.
 ```
-
-where ``\\ell`` is the length of the line.
 
 # Arguments
 
 - `parameters`: series impedance and shunt admittance of the line, at the frequencies where
   they are built from its modes.
 - `frequencies`: frequencies of the modes \\[Hz\\]. They include those of `parameters`.
-- `roots`: the roots of the modal equation in two sets, each with `Γ` \\[1/m\\] and `Ti`.
+- `roots`: the modes, `Γ` \\[1/m\\] by mode and frequency and the current vectors `Ti` by
+  conductor, mode and frequency.
 - `trace`: the steps of the loop of the modes by mode and frequency. The arrays are empty
   where the computation did not record them.
 
 # Returns
 
-- A [`PropagationParameters`](@ref) record, with `Yc` \\[S\\] and `H` computed.
+- A [`PropagationParameters`](@ref) record, with `Yc` \\[S\\] computed.
 """
 function PropagationParameters(
         parameters::LineParameters, frequencies::AbstractVector{<:Real},
         roots::NamedTuple{(:Γ, :Ti)}, trace::NamedTuple)
     (; Γ, Ti) = roots
     Yc = similar(parameters.Z)
-    H = similar(Yc)
     for (j, k) in enumerate(findall(in(parameters.frequencies), frequencies))
         Tk = view(Ti,:,:,k)
         Yc[:, :, j] = Tk / (view(parameters.Z,:,:,j) * Tk / Diagonal(view(Γ, :, k)))
-        H[:, :, j] = Tk * Diagonal(exp.(-view(Γ, :, k) .* parameters.line_length)) / Tk
     end
-    return PropagationParameters(parameters, frequencies, roots, Yc, H, trace)
+    return PropagationParameters(parameters, frequencies, roots, Yc, trace)
 end
 
 """

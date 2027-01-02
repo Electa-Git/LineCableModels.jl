@@ -2,8 +2,8 @@
 # this file and never in the text. Each entry is a table `[[waiver]]` with six keys, all
 # strings.
 #
-# - `tool` is the check that reads the entry, such as `"vale"` or `"clones"`.
-# - `rule` is the name of the rule as the check reports it, such as `"ai-tells.VerbTricolon"`.
+# - `tool` is the check that reads the entry, such as `"vale"`.
+# - `rule` is the name of the rule as the check reports it, such as `"Project.VerbTricolon"`.
 # - `file` is the path of the file from the root of the repository.
 # - `text` is a part of the paragraph of the finding, as the source spells it.
 # - `kind` is `"misfire"` or `"exception"`.
@@ -16,239 +16,227 @@
 # breaks in either counts as one space. When no finding of its rule lies in a paragraph with
 # that text, the check reports the entry as stale and fails. The entry also covers its text on
 # a page built from the file, where the check ignores the HTML tags and the backticks.
-#
-# For `clones`, `file` is a pattern on the path from the root, where `*` stands for any run
-# of characters without `/`. The entry covers a pair of bodies that both lie in files of the
-# pattern and both contain its `text`, with whitespace read as for `vale`. When the check
-# reads a file of the pattern and the entry covers no pair, the check reports the entry as
-# stale and fails.
-#
-# For `naming`, `rule` is `context`, `file` is the file that defines the name and `text` is
-# the name. The entry covers the finding that the name repeats a word of its module path.
-# When the name has no such finding, the check reports the entry as stale and fails.
-#
-# For `absences`, `rule` is `decisions by absence` and `file` is a pattern as for `clones`.
-# The entry covers each finding in a file of the pattern whose lines contain its `text`, with
-# whitespace read as for `vale`. When the check reads a file of the pattern and the entry
-# covers no finding, the check reports the entry as stale and fails.
-#
-# For `values`, `rule` is `typed values` and `file` is a pattern as for `clones` on the file
-# that declares the struct. The `text` is `S.x` for the field `x` of a struct `S`, or `S` for
-# the constructors of `S`. An entry that covers no finding is stale when the check reads a
-# struct of a file of the pattern, and the check then fails.
-
-[[waiver]]
-tool = "clones"
-rule = "clones of every body"
-file = "src/engine/earthreturn/*.jl"
-text = "SommerfeldIntegral("
-kind = "exception"
-reason = "each earth-return formula states its own Sommerfeld integral, and the Z and the P callable of one formula write the same symbols of the pair before each states its own"
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.LabelAndExplain"
-file = "test/architecture/guards.jl"
-text = "A stale entry: bring it to the maintainers"
+rule = "Project.FigurativeSurface"
+file = "src/engine/backends.jl"
+text = "each surface"
 kind = "misfire"
-reason = "an item of a list of cases, in the form of its siblings: the case, then what to do"
+reason = "The rule reads 'surface' as a figure for something abstract, and here it is each dimension-2 entity of the Gmsh mesh, whose elements, area and quality `meshreport` returns."
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "test/datamodel/invariants.jl"
-text = "Two designs are the same when their number types are"
+rule = "ai-tells.ParallelStaccato"
+file = "src/engine/Engine.jl"
+text = "For a formula that does not depend on the longitudinal wavenumber, return"
 kind = "misfire"
-reason = "the count names the two operands of an equality definition and leads in no list of items or figures"
+reason = "The rule read 'For a formula that' as the subject and 'does not' as the main verb of a clipped second sentence, but 'does not depend' stands in a relative clause that says for which formulas `nothing` is returned, and the two sentences state different return values with no parallel between them."
 
 [[waiver]]
 tool = "vale"
-rule = "Project.FigurativeNouns"
-file = "test/gmsh/mesh.jl"
-text = "# A surface of the first terminal keeps one element, so most edges"
+rule = "ai-tells.ConclusionMarkers"
+file = "test/engine/eigentracking.jl"
+text = "on the whole list"
 kind = "misfire"
-reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+reason = "The rule read the closer 'on the whole'; the text is 'on the whole list', a noun phrase for the full list of frequencies of a case, which the comment sets against the five frequencies of the test."
 
 [[waiver]]
 tool = "vale"
-rule = "Project.FigurativeNouns"
-file = "test/gmsh/mesh.jl"
-text = "# A surface of the first terminal lacks one element whose nodes all"
+rule = "ai-tells.BareReaches"
+file = "test/engine/eigentracking.jl"
+text = "Each mode reaches"
 kind = "misfire"
-reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+reason = "The rule reads a transport figure that hides which step handles a record; here the sentence names the step (the mode is continued to the next frequency by its own step halvings), and the parameter value that the continuation arrives at is the continuation vocabulary of the domain."
 
 [[waiver]]
 tool = "vale"
-rule = "Project.FigurativeNouns"
-file = "test/gmsh/mesh.jl"
-text = "# The nodes of a surface of the first terminal meet at one point."
+rule = "Project.Closure"
+file = "src/basegeometry/BaseGeometry.jl"
+text = "code the closures lose the types of the curves"
 kind = "misfire"
-reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+reason = "The rule read the word closures as a figurative closing; here it names the anonymous functions that capture the curves, a construct of Julia."
 
 [[waiver]]
 tool = "vale"
-rule = "Project.FigurativeNouns"
-file = "test/gmsh/mesh.jl"
-text = "# A surface of the first terminal also joins the group of the last"
+rule = "ai-tells.ContrastiveNegation"
+file = "src/basegeometry/BaseGeometry.jl"
+text = "With one candidate at most, no method is compiled for unknown curves."
 kind = "misfire"
-reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+reason = "The rule read the comma and \"no\" as a negated fragment paired with a positive spec, but the text is one full clause, \"no method is compiled\", after an introductory phrase, and it sets no positive against it."
 
 [[waiver]]
-tool = "clones"
-rule = "clones of every body"
-file = "src/engine/formulation.jl"
-text = "FormulationOptions("
-kind = "exception"
-reason = "the keyword constructors of two formulations lift their slots and build their options alike"
+tool = "vale"
+rule = "Project.Boundary"
+file = "src/basegeometry/gmd.jl"
+text = "boundary form of the integral over its region's area"
+kind = "misfire"
+reason = "The rule read 'boundary' of 'boundary form' as software use, but the text names the integral over the geometric boundary curve of a region, which is geometry."
 
 [[waiver]]
-tool = "clones"
-rule = "clones of every body"
+tool = "vale"
+rule = "ai-tells.ConclusionMarkers"
+file = "src/basegeometry/parallel.jl"
+text = "on the whole line, circle or ellipse of each"
+kind = "misfire"
+reason = "The rule read 'on the whole' as a closing marker, but here 'whole' modifies 'line, circle or ellipse' (the full carrier curve beyond its ends) and the comment concludes nothing."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.Boundary"
+file = "src/basegeometry/parallel.jl"
+text = "its boundary"
+kind = "misfire"
+reason = "The rule reads the word boundary outside its listed geometric phrases, but here it is the boundary of the plane region that the contour bounds, touched by the inscribed circle: geometry, not a software or abstract boundary."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.UniversalSubject"
+file = "test/basegeometry/basegeometry.jl"
+text = "Every pair has the"
+kind = "misfire"
+reason = "The rule reads a universal subject that sweeps an unnamed universe, but here 'every pair' ranges over the pairs that stationary returns for the one small-and-large circle case named in the previous sentence, and the sentence gives the measured gap (2.2e-13 of the small radius) that the test below asserts."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.BareReaches"
+file = "test/basegeometry/basegeometry.jl"
+text = "A strip that reaches the"
+kind = "misfire"
+reason = "The rule reads 'reaches' as the arrival of a record or task at a step, but here it states the spatial extent of a rectangle (x from 0 to 3 mm) that extends from the ring into its hole, which is geometry and no transport."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.ColonUsage"
 file = "src/basegeometry/contour.jl"
-text = "convert(Placement{T}, at)"
-kind = "exception"
-reason = "the constructors of two curves promote their arguments to one number type"
+text = "not real(cis(-φ) * z): Base's sine of the"
+kind = "misfire"
+reason = "The rule read a capitalised word after a colon as a sentence start, but Base here is the name of Julia's standard module, a proper noun that keeps its capital, which the rule's own message exempts."
 
 [[waiver]]
 tool = "vale"
-rule = "Project.SentenceLength"
+rule = "ai-tells.AffirmativeFormulas"
+file = "src/datamodel/geometry.jl"
+text = "it is the distance of the nearest point of the hole. Without `m`, the point is the origin."
+kind = "misfire"
+reason = "The rule reads 'The point is ...' as a rhetorical revelation, but 'the point' here is the argument `m`, a point of the plane, and the sentence gives its default value, the origin."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.AffirmativeFormulas"
+file = "src/datamodel/geometry.jl"
+text = "sector it is that of the convex hull. Without `m`, the point is the origin."
+kind = "misfire"
+reason = "The rule read 'the point is the origin' as a revelation formula, but 'the point' is the argument m, a point of the plane, and the sentence states its default value, the origin."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.AffirmativeFormulas"
+file = "src/basegeometry/contour.jl"
+text = "its paths. Without `m`, the point is the origin."
+kind = "misfire"
+reason = "The rule read 'the point is' as the revelation formula 'the point is X', but 'the point' is the point `m` of the call and the clause states the default value of that argument, the origin."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.AffirmativeFormulas"
+file = "src/basegeometry/contour.jl"
+text = "the point is the origin"
+kind = "misfire"
+reason = "The rule read 'The point is ...' as the announcement of a key point, but 'the point' is the geometric point `m` of the call, and the sentence states its default, the origin."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeShape"
+file = "CHANGELOG.md"
+text = "`support(x)` of a shape, a contour or a curve, the distance of its farthest point from the"
+kind = "misfire"
+reason = "The rule read \"a shape\" as a figure of speech for code, but here it is the geometric cross-section, listed with a contour and a curve, whose farthest point from the origin `far` measures."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeShape"
+file = "CHANGELOG.md"
+text = "far(x, m)` of a shape"
+kind = "misfire"
+reason = "the rule read a determiner and the noun shape as a stand-in for a skipped noun, but here a shape is the geometric outline, listed beside a contour and a curve, whose distance and far radii the entry gives."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/datamodel/data.jl"
+text = "shares a lens with that of the rope lay"
+kind = "misfire"
+reason = "The rule reads 'a lens' as a figure for a point of view, and here it is the plane region common to two discs whose circles cross (a course in a member and the rope lay), whose area the next statement computes as `lens`."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/datamodel/data.jl"
+text = "and a lens for two that cross"
+kind = "misfire"
+reason = "The rule reads 'a lens' as a figure for a point of view, and here it is the geometric lens, the common area of two discs whose circles cross, which the test integrates by quadrature."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.FigurativeKeeps"
+file = "src/datamodel/data.jl"
+text = "Its tube keeps the helices of the current, from which"
+kind = "misfire"
+reason = "The rule reads `current` as the state in which something is kept, and here it is the noun for the electric current: the tube stores in its field `helices` the helices that this current follows."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeShape"
 file = "docs/src/computing.md"
-text = "earth is below −2.5. A mode"
+text = "A shape whose numbers are all `Float64` is computed in `Float64`"
 kind = "misfire"
-reason = "the sentence splitter does not end the sentence at the period after the decimal number −2.5 and counts two sentences of 21 and 24 words as one of 44"
-
-[[waiver]]
-tool = "naming"
-rule = "context"
-file = "ext/LineCableModelsGmshExt/getdp.jl"
-text = "run_gmsh"
-kind = "exception"
-reason = "The word gmsh repeats the module path, but the extension runs two external programs, Gmsh and GetDP, and run_gmsh beside run_getdp says which of the two the function runs, as the author named it on 2026-11-30."
+reason = "The rule read 'A shape' as a figure of speech for code or a model, but here it is the geometric cross-section of a cable part, such as a circle or a sector, whose dimensions and placement are the numbers in `Float64`."
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.VerbTricolon"
-file = "docs/build/reference/index.html"
-text = "whose propagation constant it then is"
+rule = "ai-tells.StackedAnaphora"
+file = "CHANGELOG.md"
+text = "with the other laid conductors of the cable. In 0.1.0 the relative permeability"
 kind = "misfire"
-reason = "The rule read an adjective, the conjunction or and the relative pronoun whose after a colon as three verb phrases, but the text is one noun phrase defining the keyword, with no verb in a series."
-
-[[waiver]]
-tool = "absences"
-rule = "decisions by absence"
-file = "src/engine/secant.jl"
-text = "=== nothing"
-kind = "misfire"
-reason = "Each comparison tests the result of a call of the argument f or P where the call returns it, the guard's own remedy for a function that finds none; no nothing is an argument or a default of secant, and the guard cannot see the declaration of an argument. The author, 2026-12-01: 'a legitimate usage of comparing with nothing, because it is the product of a calculation that may legitimately result in nothing'."
-
-[[waiver]]
-tool = "absences"
-rule = "decisions by absence"
-file = "src/engine/newton.jl"
-text = "=== nothing"
-kind = "misfire"
-reason = "Each comparison tests the result of a call of the argument f or P where the call returns it, the guard's own remedy for a function that finds none; no nothing is an argument or a default of newton, and the guard cannot see the declaration of an argument. The author, 2026-12-01: 'a legitimate usage of comparing with nothing, because it is the product of a calculation that may legitimately result in nothing'."
+reason = "The rule read a chain of three parallel phrases 'with ..., by ..., and by ...'; the text is three separate sentences, where 'with' names the conductors that the field links, the first 'by' the sum that changed the permeability in 0.1.0, and 'and by' the second of two measured ranges of `Z`."
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.VerbTricolon"
-file = "src/datamodel/builders.jl"
-text = "one index for the three cables, or one per cable, such as `(1, 2, 3)` or `1:3`"
+rule = "Project.StackedAnaphora"
+file = "docs/build/fem.html"
+text = "of the regions that it bounds. A circular arc of radius"
 kind = "misfire"
-reason = "The rule read the noun phrases 'one index for the three cables' and 'one per cable' after a colon, together with the commas inside the example '(1, 2, 3)', as a series of three verb phrases; the span holds no verb and states one index for all cables or one per cable."
+reason = "The pattern for a mirrored pair of 'A ... has' example sentences matched two different rules of the mesh, the size of a curve from the regions that it bounds and the minimum count of elements per turn on a conductor's arc, which are ordinary specification and no stacked parallel openings."
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.VerbTricolon"
-file = "src/datamodel/builders.jl"
-text = "one index for the `n` cables, or one per cable, such as `(1, 2, 3)` or `1:3`"
+rule = "Project.VerbTricolon"
+file = "docs/build/theory/matrix.html"
+text = "Moved current, one column for a unit current of each conductor of the members, and one for a unit source"
 kind = "misfire"
-reason = "The rule read a colon followed by three comma-separated items as a series of three verb phrases, but the span holds noun phrases (one index for all the cables, or one per cable) and the commas inside the code example `(1, 2, 3)` supplied the third item; no verb is in a series."
+reason = "The rule read 'Moved', 'one' and 'and one' after the colon that the page prints behind the field's name as three parallel verbs, but 'Moved current' is the noun that names what the field `currents` holds, and the two phrases after it say what its two kinds of column stand for."
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.VerbTricolon"
-file = "src/datamodel/builders.jl"
-text = "one component: a part that [`@at`](@ref) places, or several, as `cores(...)...`"
+rule = "Project.VerbTricolon"
+file = "docs/build/theory/matrix.html"
+text = "Moved charge, one column for a unit charge of each conductor of the members, and one for a unit source"
 kind = "misfire"
-reason = "The rule read three comma-separated segments after the colon as three parallel verb phrases, but the sentence is one noun phrase with its alternative (a part that places, or several, as cores(...)... gives them), with two verbs in two relative clauses and no series of verbs."
+reason = "The rule read \"Moved\", \"one\" and \"one\" after the colon as three verbs in series, but the text is the definition of the field `charges`: the noun phrase \"Moved charge\", and the two kinds of column that the matrix has, one per unit charge of a conductor and one per unit source of an order at the bore."
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.VerbTricolon"
-file = "docs/build/reference.html"
-text = "one component: a part that @at places, or several, as cores(...)... gives them"
+rule = "ai-tells.MicDrop"
+file = "docs/src/dynamics.md"
+text = "At 50 Hz the error is less than 0.005 % in each row."
 kind = "misfire"
-reason = "The rule read the comma-separated segments after the colon as three parallel verb phrases, but the text is one noun phrase with its alternative (a part that places, or several, as cores(...)... gives them), with two verbs in two relative clauses and no series of verbs."
-
-[[waiver]]
-tool = "values"
-rule = "typed values"
-file = "src/datamodel/parts.jl"
-text = "Stack.items"
-kind = "exception"
-reason = "A stack layers parts of different types (region, terminal, group, repeat) in one ordered sequence, so the vector of its items has an abstract element type by the domain, and the stack is a description walked once by `resolve`, not a value read in the frequency loop that the guard protects."
-
-[[waiver]]
-tool = "values"
-rule = "typed values"
-file = "src/datamodel/parts.jl"
-text = "Assembly.parts"
-kind = "exception"
-reason = "The vector of `Assembly.parts` is abstract in its element type because the parts of one cable, from the inside out, are of different concrete types (Region, Stack, Terminal, Lay and others) and the assembly is a node of a tree that is read once per build, not a field of a frequency loop; the parameter `T` already fixes the numeric type that the guard protects."
-
-[[waiver]]
-tool = "values"
-rule = "typed values"
-file = "src/datamodel/design.jl"
-text = "CableDesign.outer"
-kind = "exception"
-reason = "The outline of a cable is the outline of its last resolved part, a circle, an arc polygon or an ellipse, so a type parameter would make `CableDesign` depend on a resolved value and, since `CableSystem.designs` holds the designs of several cables in one `Vector{CableDesign{T}}`, would leave that field abstract anyway; the field is read only by `support` and `area` at build and validation, outside any frequency loop."
-
-[[waiver]]
-tool = "values"
-rule = "typed values"
-file = "src/datamodel/design.jl"
-text = "CableDesign.regions"
-kind = "exception"
-reason = "The regions of a cable are of different region and cross-section types, so the field is a vector of an abstract element type by the nature of the data, and a parameter bounded by CablePart would fix the same Vector{CablePart{T}} in every design and gain no inference."
-
-[[waiver]]
-tool = "values"
-rule = "typed values"
-file = "src/datamodel/system.jl"
-text = "CableSystem.regions"
-kind = "exception"
-reason = "The regions of a system are the layers of its cables, whose count and cross-section kinds differ from one system to the next and are known only when the designs are given, so the vector has an abstract element type by the data; a parameter for it would always be Vector{CablePart{T}} and gain no inference, and the vector is read once to draw and to build the problem, never in the frequency loop."
-
-[[waiver]]
-tool = "absences"
-rule = "decisions by absence"
-file = "playground/worker/src/PlaygroundWorker.jl"
-text = "result === nothing"
-kind = "misfire"
-reason = "The rule reads `=== nothing` as an absent value deciding a branch, but `result` is the value that the cell's code returned through `include_string`, and the comparison is the REPL's own rule that the value `nothing` is not displayed, so no absence decides anything."
-
-[[waiver]]
-tool = "values"
-rule = "typed values"
-file = "playground/worker/src/PlaygroundWorker.jl"
-text = "Cell.value"
-kind = "exception"
-reason = "The field holds whatever value the code of a presentation cell returns, a type that the author of the slide chooses and that changes from one run to the next, so no parameter of Cell can fix it, and Bonito renders it by dispatch outside any numerical loop."
+reason = "The rule read 'Hz the error is less than 0.' as a closing aphorism of the form 'X costs less than Y', with the decimal point of 0.005 % as its period; the text is a numerical bound on the error at 50 Hz, a frequency that the table above it does not list."
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.VerbTricolon"
-file = "ext/LineCableModelsGmshExt/getdp/parameters.pro"
-text = "the fields of the layer decay: the real axis, along which a"
+rule = "Project.FigurativeNouns"
+file = "docs/src/dynamics.md"
+text = "the cascade of its sections"
 kind = "misfire"
-reason = "The rule read a colon followed by three comma-separated phrases as three parallel verbs, but the text is a list of two noun phrases, the real axis and the wavenumber q of each medium, with a relative clause on the first."
-
-[[waiver]]
-tool = "vale"
-rule = "ai-tells.VerbTricolon"
-file = "ext/LineCableModelsGmshExt/getdp/parameters.pro"
-text = "// The layers: 0 the side (air and earth), 1 the top (air), 2 the bottom (earth)."
-kind = "misfire"
-reason = "The rule read three comma-separated items after a colon as three parallel verb phrases, but the text is the key of a three-entry index, each item a layer number followed by its noun phrase and medium, with no verb."
+reason = "The rule read 'cascade' as a figure for a chain of consequences, and here it is the circuit term for the sections of the cable connected end to end, from `src` to `dst`."

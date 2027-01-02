@@ -1,8 +1,8 @@
-# The problem of `test/references/cable_220kv_milliken_1x2500_252_trefoil/problem.jl`: three
-# 220 kV cables with a segmental core in a trefoil formation. The script computes the line
-# parameters with the coaxial formulation at the 101 frequencies of the problem and with FEM
-# at nine of them. The last of the nine is 251 kHz. The script writes both to `matrices.csv`
-# in the format of `test/references/`.
+# The problem of `test/references/cable_220kv_milliken_1x2500_252_trefoil/problem.jl`:
+# three 220 kV cables with a segmental core in a trefoil formation. The script computes
+# the line parameters with the coaxial formulation at the 101 frequencies of the problem
+# and with FEM at nine of them. The last of the nine is 251 kHz. The script writes the FEM
+# matrices to `matrices.csv` in the format of `test/references/`.
 #
 # Run from the repository root:
 #     `julia --project=docs test/manual/cases/cable_220kv_milliken_1x2500_252_trefoil.jl`
@@ -16,15 +16,15 @@ description = "Three 220 kV cables with a segmental core of 2500 mm² in a trefo
 
 problem = include(joinpath(@__DIR__, "..", "..", "references", case, "problem.jl"))
 analytical = compute(problem,
-    CoaxialFormulation(bundle = false, kron = false, transposition = false))
+    CoaxialFormulation())
 indices = 1:10:81
 
 fem_problem = LineParametersProblem(problem.system, problem.earth;
     temperature = problem.temperature,
     frequencies = problem.frequencies[indices])
-# With `workers = 1`, the run meshes and solves one frequency at a time. The frequency of
-# 251 kHz takes 21 GB.
-fem = compute(fem_problem, FEM(bundle = false, kron = false, transposition = false);
+# With `workers = 1`, the run meshes and solves one frequency at a time. The largest
+# process takes 30 GB.
+fem = compute(fem_problem, FEM();
     keep_run_directory = true, workers = 1)
 
 folder = joinpath(pwd(), ".linecablemodels", "cases", case,
@@ -35,18 +35,14 @@ open(joinpath(folder, "matrices.csv"), "w") do io
     println(io, "# Conductors in row/column order: ",
         join(("$i = $label" for (i, label) in enumerate(analytical.terminals)), ", "))
     println(io, "# Units: frequency in Hz; Z in ohm/m and Y in S/m, per unit length")
-    println(io, "# Sources: analytical = CoaxialFormulation(bundle = false, ",
-        "kron = false, transposition = false), 101 frequencies")
-    println(io, "#          fem = FEM(bundle = false, kron = false, ",
-        "transposition = false), 9 frequencies")
+    println(io, "# Source: fem = FEM(), 9 frequencies")
     println(io, "source,frequency_hz,quantity,row,column,real,imaginary")
-    for (source, result) in (("analytical", analytical), ("fem", fem)),
-        k in eachindex(result.frequencies),
-        (quantity, matrices) in (("Z", result.Z), ("Y", result.Y)),
+    for k in eachindex(fem.frequencies),
+        (quantity, matrices) in (("Z", fem.Z), ("Y", fem.Y)),
         row in axes(matrices, 1), column in axes(matrices, 2)
         value = matrices[row, column, k]
-        @printf(io, "%s,%.17g,%s,%d,%d,%.17g,%.17g\n", source, result.frequencies[k],
-            quantity, row, column, real(value), imag(value))
+        @printf(io, "fem,%.17g,%s,%d,%d,%.17g,%.17g\n", fem.frequencies[k], quantity,
+            row, column, real(value), imag(value))
     end
 end
 

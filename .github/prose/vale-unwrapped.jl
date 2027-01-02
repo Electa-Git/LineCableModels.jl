@@ -41,7 +41,8 @@
 # status is 0. An entry for an input is stale when no alert of that input matches it. The
 # script reports a stale entry as an error `Waiver.Stale` at line 1 of its file. Before the
 # summary, stderr gives the count of waived alerts. An entry that lacks a key, or that has an
-# unknown `kind`, stops the script.
+# unknown `kind`, stops the script. When Vale fails to run, the script does not call
+# an entry stale, and its exit status is that of Vale.
 
 using Base.JuliaSyntax: tokenize, kind, @K_str
 using TOML
@@ -292,6 +293,13 @@ function main(args)
         process = open(pipeline(ignorestatus(`$vale $flags --output=$template $targets`); stderr))
         records = split(read(process, String), '\x1e'; keepempty = false)
         wait(process)
+        # Without the alerts of Vale every waiver would look stale.
+        if process.exitcode > 1
+            println(
+                stderr, "Vale did not run, and no input was checked. In a new clone or ",
+                "worktree, run `vale sync --no-global --config=.github/prose/vale.ini` first.")
+            return process.exitcode
+        end
         counts = Dict("error" => 0, "warning" => 0, "suggestion" => 0)
         sources = Dict{String, Vector{String}}() # lines of the inputs of other kinds
         uses = zeros(Int, length(waivers)) # alerts that each waiver clears
@@ -340,8 +348,7 @@ function main(args)
         severities = ("error", "warning", "suggestion")
         alerts = join((counted(counts[k], k) for k in severities), ", ", " and ")
         println(stderr, alerts, " in ", counted(length(targets), "file"), ".")
-        # Vale exits with 1 when it reports an error alert, and with another status when it
-        # fails to run.
+        # Vale exits with 1 when it reports an error alert.
         status = process.exitcode
         if status == 1 && waived_errors > 0 && counts["error"] == 0
             status = 0

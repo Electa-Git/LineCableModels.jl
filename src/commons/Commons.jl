@@ -3,7 +3,8 @@
 
 Define the grammar that is extended with methods in the other modules, and the option
 records of formulations and backends. Its functions [`validate`](@ref), [`resolve`](@ref),
-[`build`](@ref), [`compute`](@ref), [`defaults`](@ref) and [`select`](@ref) are the grammar,
+[`build`](@ref), [`compute`](@ref), [`defaults`](@ref), [`select`](@ref), [`integrate`](@ref)
+and [`initialize_buffers`](@ref) are the grammar,
 with the supertypes [`AbstractFormulation`](@ref) and [`AbstractBackend`](@ref). A type of
 another module is integrated into the package by methods of these functions and of Julia's
 own, such as `==`, `map`, `convert`, `in` and `run`.
@@ -12,7 +13,8 @@ module Commons
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 
-export build, resolve, validate, compute, defaults, select, nominal, tolerance
+export build, resolve, validate, compute, defaults, select, integrate, initialize_buffers,
+       nominal, tolerance
 export AbstractFormulation, AbstractBackend, FormulationOptions, ComputationOptions
 
 """
@@ -23,9 +25,9 @@ argument, unchanged.
 
 `subject` is user input or an input derived from it. The optional context is what the
 subject is checked for: its consumer, such as the problem, formulation, physical model or
-result being built, or, for the result of a law or record, the function that produced it.
-The data required by the check follow the context. A method can warn on a value that it can
-compute but that is questionable, such as one outside a formula's range of validity.
+result being built, or, for the result of a relation or record, the function that produced
+it. The data required by the check follow the context. A method can warn on a value that it
+can compute but that is questionable, such as one outside a formula's range of validity.
 
 # Errors
 
@@ -37,18 +39,15 @@ function validate end
 """
     resolve(context, declaration)
 
-Complete `declaration` with what `context` determines. The geometry of a declared part or
-layer follows from the outline of the part inside it. A cross-section is located in its
-frame by a placement. The rows of the tables of a design are derived from its resolved
-parts, and a terminal is assigned the conductive regions of its resolved part. A fill is
-assigned the outermost regions of its resolved contents.
+Complete `declaration` with what `context` determines. A cross-section is located in a
+frame by a placement, and so is a part, with every part inside it and the data of a cable.
 """
 function resolve end
 
 """
-    build(Target, declarations...)
+    build(T, declarations...)
 
-Construct one completed `Target` from its declarations, such as the design of a cable from
+Construct one completed `T` from its declarations, such as the design of a cable from
 its declared parts.
 """
 function build end
@@ -76,20 +75,25 @@ default backend. Another backend is selected by passing it first.
 # Notes
 
 A computation runs with the controls set by its options. Where an error estimate exceeds the
-target of its options, as for an integral, it warns and returns the result. The `validate`
-of a computed medium or result warns once where it is nonphysical, as for an equivalent
-earth whose resistivity is not positive. The computation then returns its result.
+tolerance of its options, as for an integral, it warns and returns the result. The
+`validate` of a computed medium or result warns once where it is nonphysical, as for an
+equivalent earth whose resistivity is not positive. The computation then returns its result.
 """
 function compute end
 
 """
     defaults(owner)
+    defaults(backend, formulation)
+    defaults(integrate, method)
 
-Return the declared option keys and default values of an owner.
+Return the declared option keys and default values of an owner. An option whose values lie
+in a range is declared with it, as `(default = value, range = values)`.
 
 # Arguments
 
-- `owner`: formula, formulation, or backend type.
+- `owner`: formula or formulation type.
+- `backend` and `formulation`: backend type and formulation type of a computation.
+- `method`: tag of an integration method, such as `Val(:quad)`.
 
 # Returns
 
@@ -98,16 +102,39 @@ Return the declared option keys and default values of an owner.
 function defaults end
 
 """
+    integrate(integral, method, section, buffers)
+    integrate(integral, section, buffers)
+
+Evaluate `integral`, a type that states an integral, by the method of the tag `method`, with
+the controls `section` from [`defaults`](@ref) and what [`initialize_buffers`](@ref)
+prepared in `buffers`. Without the tag, the method is chosen by the integral itself, where
+the choice is no option of a user. `integrate(f, domain..., section)` integrates the
+function `f` over a domain by the rule of `section`.
+"""
+function integrate end
+
+"""
+    initialize_buffers(owner, data..., buffers)
+
+Prepare once, before a loop of evaluations, what every evaluation of `owner` reads, and
+return it: the arrays of a formula or an integral before the loop over frequencies, or the
+data of a region before the loop over its pairs.
+"""
+function initialize_buffers end
+
+"""
     select(default, value)
 
 Convert an option to its declared type or lift a formula selection into its slot. The
 keyword constructor of a formulation lifts the selection of each slot once. The identifier
-`:default` selects the default formula of the slot, which the method
-`select(F, Val(slot), Val(:default))` of the formulation type `F` returns.
+`:default` selects the default formula. For `CoaxialFormulation` it is that of the declaration
+`Family.Formula => :id`, given as `default`. For a slot of `FEM`, the method
+`select(FEM, Val(slot), Val(:default))` returns it.
 
 # Arguments
 
-- `default`: default value or formula family that determines the selection type.
+- `default`: default value. For a formula, the type of the formulas of a family, paired with the
+  identifier of its default.
 - `value`: supplied option value or formula selection. A selection is an identifier, an
   identifier paired with options, or a formula.
 
@@ -120,7 +147,7 @@ function select end
 """
 $(TYPEDEF)
 
-Represent the common supertype of formulations and formula families.
+Represent the common supertype of formulations and formulas.
 """
 abstract type AbstractFormulation end
 
@@ -128,10 +155,11 @@ abstract type AbstractFormulation end
 $(TYPEDEF)
 
 Represent the common supertype of backend singletons that execute a formulation. The
-computation options of a backend `B` are declared by `defaults(::Type{B})`, and the
-computation is executed by its method `compute(::B, problem, formulation,
-options::ComputationOptions{B})`. For every backend, `compute(backend, problem, formulation;
-kw...)` builds the options once and calls that method.
+computation options of a backend `B` for a formulation type `F` are declared by
+`defaults(::Type{B}, ::Type{F})`, and the computation is executed by its method
+`compute(::B, problem, formulation, options::ComputationOptions{B})`. For every backend,
+`compute(backend, problem, formulation; kw...)` builds the options once and calls that
+method.
 """
 abstract type AbstractBackend end
 
@@ -171,7 +199,11 @@ $(TYPEDSIGNATURES)
 
 Return the absolute tolerance at the scale `x`, in the unit of `x`:
 ``\\sqrt{\\operatorname{eps}(x)}\\,\\max(1, x)``. Here ``\\operatorname{eps}(x)`` is the
-spacing of floating-point numbers at the nominal value of `x`.
+spacing of the `Float64` numbers at the nominal value of `x`.
+
+Two parts of a cable touch when they lie within this length of each other. It is the same in
+every number type. The dimensions of a cable are decimal numbers, and `4.5e-3` in `Float64`
+differs from three times `1.5e-3` in `BigFloat` by the rounding of `Float64`.
 
 # Arguments
 
@@ -179,9 +211,12 @@ spacing of floating-point numbers at the nominal value of `x`.
 
 # Returns
 
-- The tolerance, a real number of the nominal type of `x`, in the unit of `x`.
+- The tolerance, a `Float64`, in the unit of `x`.
 """
-tolerance(x::Real) = sqrt(eps(float(nominal(x)))) * max(one(nominal(x)), nominal(x))
+function tolerance(x::Real)
+    scale = Float64(nominal(x))
+    return sqrt(eps(scale)) * max(1.0, scale)
+end
 
 include("options.jl")
 

@@ -28,8 +28,9 @@ their default values.
 =#
 
 # Aluminum conductor and XLPE insulation:
-aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429) # [Ω·m], [°C], [1/°C]
-xlpe = Material(:insulator, 1.97e14, 2.5) # [Ω·m]
+aluminum = Material(:conductor;
+    electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429)) # [Ω·m], [1/°C]
+xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5)) # [Ω·m]
 
 #=
 ## Cable design
@@ -49,31 +50,26 @@ design = @design "solid_1000mm2" begin
     @terminal :core begin
         core(aluminum; r = core_radius, tag = :core_metal)
     end
-    insulation(xlpe; t = 8.3e-3, tag = :core_insulation) # insulation_thickness [m]
+    insulation(below, xlpe; t = 8.3e-3, tag = :core_insulation) # insulation_thickness [m]
 end
-r_ex(design.outer) # [m]
+r_ex(boundary(design)) # [m]
 
 #=
 ## Equivalent coaxial representation
 
 Coaxial formulations represent each terminal of the cable by an equivalent tubular
-conductor, with the dielectric layers located between consecutive conductors. The function
-`make_blueprint` returns this representation of the design as a blueprint. The
-blueprint of this cable consists of one solid conductor and one insulation layer.
+conductor, with the dielectric layers located between consecutive conductors. The
+constructor [`CableData`](@ref) computes this representation from the design. The equivalent
+of this cable consists of one solid conductor and one insulation layer.
 =#
 
-# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
-blueprint = make_blueprint(design)
-conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
-                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
-                  mu_r = blueprint.material[i].mu_r)
-              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
-
-# Dielectric layers of the blueprint, from the inside out:
-layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
-              eps_r = blueprint.dielectric_material[l].eps_r,
-              mu_r = blueprint.dielectric_material[l].mu_r)
-          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
+# Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
+equivalent = CableData(design)
+tubes = [(region = region.tag, r_in = r_in(tube.shape), r_ex = r_ex(tube.shape),
+             rho = resistivity(tube.material.electric),
+             eps_r = permittivity(tube.material.electric),
+             mu_r = permeability(tube.material.electric))
+         for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 
 #=
 ## Cable system and problem definition
@@ -86,11 +82,11 @@ of interest.
 =#
 
 # Homogeneous earth model:
-earth = homogeneous(rho = 100.0, eps_r = 10.0) # [Ω·m]
+earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0)) # [Ω·m]
 
-# Cable buried at 1 m depth, in a line 1 km long:
+# Cable buried at 1 m depth:
 system = build(CableSystem, [design], [Placement(0.0, -1.0)]; # [m]
-    connections = [[:core => 1]], id = "solid_1000mm2_single", line_length = 1000.0) # [m]
+    connections = [[:core => 1]], id = "solid_1000mm2_single")
 
 # Frequency range from 0.1 Hz to 10 MHz, logarithmically spaced:
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
@@ -147,7 +143,8 @@ resistance.
 =#
 
 # DC resistance of the core and loop resistance at 0.1 Hz, 50 Hz and 10 MHz:
-(R_dc = aluminum.rho / (π * core_radius^2), R_first = real(result.Z[1, 1, 1]),
+(R_dc = resistivity(aluminum.electric) / (π * core_radius^2),
+    R_first = real(result.Z[1, 1, 1]),
     R_50Hz = real(result.Z[1, 1, k]), R_last = real(result.Z[1, 1, end])) # [Ω/m]
 
 # Size of the impedance array and number of frequencies:

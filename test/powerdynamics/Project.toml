@@ -1,0 +1,13 @@
+[deps]
+ExplicitImports = "7d51a73a-1435-4ff3-83d9-f097790105c7"
+LineCableModels = "dffb7669-8cd4-4628-99dd-7694e356ba37"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+PowerDynamics = "cc46b21f-1b17-51c2-b642-af74c3d3a8be"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+LineCableModels = {path = "../.."}
+
+[compat]
+ExplicitImports = "1.15"
+PowerDynamics = "5.1"

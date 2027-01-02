@@ -44,10 +44,11 @@ end
     ε₀ = 8.8541878128e-12
     formulation = CoaxialFormulation(earth_impedance = :wise1934)
     reference = Dict(REFERENCES)["overhead_bare_wires"]
-    wet = LineParametersProblem(reference.system, homogeneous(rho = 100.0, eps_r = 10.0);
+    wet = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
         frequencies = reference.frequencies)
-    input = Engine.CoaxialInput(reference, formulation.options)
-    n = length(input.radius)
+    (; cables) = coaxial_input(reference)
+    n = length(cables)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(
         @__DIR__, "..", "references", "overhead_bare_wires", "wise1934.csv"))
@@ -70,21 +71,20 @@ end
     for problem in (reference, wet)
         result = @inferred compute(problem, formulation; trace = true)
         @test result isa Engine.LineParameters
+        air, soil = map(layer -> layer.electric, problem.earth.layers)
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            β² = s * μ₀ *
-                 (inv(problem.earth.layers[2].rho) +
-                  s * ε₀ * (problem.earth.layers[2].eps_r - problem.earth.layers[1].eps_r))
+            β² = s * μ₀ * (inv(soil.ρ) + s * ε₀ * (soil.εᵣ - air.εᵣ))
             for i in 1:n, j in 1:n
 
-                h_i = abs(input.y[i])
-                h_j = abs(input.y[j])
+                h_i = abs(cables[i].y)
+                h_j = abs(cables[j].y)
                 H = h_i + h_j
-                y = abs(input.x[i] - input.x[j])
+                y = abs(cables[i].x - cables[j].x)
                 D = hypot(y, h_i - h_j)
                 D′ = hypot(y, H)
                 target[i, j, k] = s * μ₀ / (2π) *
-                                  ((i == j ? log(2h_i / input.radius[i]) : log(D′ / D)) +
+                                  ((i == j ? log(2h_i / cables[i].radius) : log(D′ / D)) +
                                    2wise_integral(H, y, β²))
             end
         end
@@ -94,13 +94,13 @@ end
     end
 
     σ = 0.01
+    soil = last(wet.earth.layers).electric
     for r in (0.25, 1.0, 2.0, 5.0)
         α = r^2 / 5
         frequency = α / (2π * μ₀ * σ)
         ω = 2π * frequency
         s = im * ω
-        S = sqrt(1 +
-                 im * (wet.earth.layers[2].eps_r - 1) * ω * ε₀ * wet.earth.layers[2].rho)
+        S = sqrt(1 + im * (soil.εᵣ - 1) * ω * ε₀ * soil.ρ)
         problem = LineParametersProblem(wet.system, wet.earth; frequencies = [frequency])
         Zg = compute(problem, formulation; trace = true).trace.Zg[:, :, 1]
         mutual = s * μ₀ / (2π) * log(sqrt(5)) +
@@ -111,14 +111,15 @@ end
         @test maximum(abs, Zg - expected) / maximum(abs, diag(expected)) <= 1.0e-8
     end
 
-    @test_throws "treats no pair of a receiver in the earth and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the earth and a source in the earth" compute(
         Dict(REFERENCES)["two_bare_wires"], formulation)
-    @test_throws "treats no pair of a receiver in the air and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the earth" compute(
         Dict(REFERENCES)["mixed_bare_wires"],
         CoaxialFormulation(earth_impedance =
         (air = :wise1934, earth = :saad1996, mixed = :wise1934)))
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :wise1934)
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :wise1934 holds for mu_r_earth in 1.0 .. 1.0; " *
@@ -126,18 +127,21 @@ end
     # The formula does not read the longitudinal wavenumber and has no option `Γ`.
     @test_throws "unknown options (:Γ,)" CoaxialFormulation(
         earth_impedance = :wise1934 => (Γ = 1e-3im,))
-    @test_throws ArgumentError CoaxialFormulation(
+    @test_throws DomainError CoaxialFormulation(
         earth_impedance = :wise1934 => (integral = (rtol = -1.0,),))
-    buffers = Engine.initialize_buffers(formulation, reference, input)
-    media = reference.earth.layers
+    state = Engine.init(reference, formulation,
+        LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
+    (; buffers, media) = state
     s = complex(0.0, 2π * 50.0)
-    Engine.to_buffer!(formulation, buffers, input, media, 50.0, reference.temperature)
+    Engine.stepfrequency!(state, 50.0, media)
+    γ² = map(medium -> medium.γ², media)
+    sample = (; f = 50.0, media, Γ = zero(s), κ = (sqrt(γ²[1]), sqrt(γ²[2])))
     formula = formulation.earth_impedance.air
-    formula(Val(:Z), 1, 1, buffers, input, media, s)
-    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    formula(Val(:Z), 1, 1, buffers, cables, sample, s)
+    formula(Val(:Z), 1, 2, buffers, cables, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
 end
