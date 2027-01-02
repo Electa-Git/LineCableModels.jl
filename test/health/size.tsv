@@ -6,7 +6,7 @@ DataModel	26719	318	89	28	2	491	622	32
 Earth	748	11	5	2	0	9	21	3
 EarthProperties	2862	33	4	1	1	1	34	6
 EarthReturn	9531	112	11	1	1	98	172	22
-Engine	30335	226	84	16	14	646	631	62
+Engine	29928	218	84	16	14	649	625	62
 EquivalentEarth	1057	11	5	1	1	4	14	14
 InsulationAdmittance	319	6	2	1	1	0	6	5
 InsulationImpedance	281	5	2	1	1	0	5	5
@@ -28,4 +28,4 @@ ParametricInputs	2997	37	20	10	0	106	101	0
 Resistivity	431	7	5	1	1	4	10	10
 SemiconAdmittance	319	6	2	1	1	0	6	5
 Shunt	302	5	2	1	1	0	5	5
-total	127404	1178	397	87	33	2336	2577	479
+total	126997	1170	397	87	33	2339	2571	479

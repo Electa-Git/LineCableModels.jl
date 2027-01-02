@@ -127,12 +127,14 @@ function initialize_buffers end
 
 Convert an option to its declared type or lift a formula selection into its slot. The
 keyword constructor of a formulation lifts the selection of each slot once. The identifier
-`:default` selects the default formula of the slot, which the method
-`select(F, Val(slot), Val(:default))` of the formulation type `F` returns.
+`:default` selects the default formula. For `CoaxialFormulation` it is that of the declaration
+`Family.Formula => :id`, given as `default`. For a slot of `FEM`, the method
+`select(FEM, Val(slot), Val(:default))` returns it.
 
 # Arguments
 
-- `default`: default value or formula family that determines the selection type.
+- `default`: default value. For a formula, the type of the formulas of a family, paired with the
+  identifier of its default.
 - `value`: supplied option value or formula selection. A selection is an identifier, an
   identifier paired with options, or a formula.
 

@@ -160,18 +160,20 @@ function CoaxialFormulation(;
         earth_impedance = :default, earth_admittance = :default, shunt = :default,
         resistivity = :default, earth_properties = :default, equivalent_earth = :default,
         modes = ())
+    earth_return = EarthReturn.Formula => :martins2026
+    earth = (air = earth_return, earth = earth_return, mixed = earth_return)
     return CoaxialFormulation(
-        select(CoaxialFormulation, Val(:internal_impedance), internal_impedance),
-        select(CoaxialFormulation, Val(:insulation_impedance), insulation_impedance),
-        select(CoaxialFormulation, Val(:insulation_admittance), insulation_admittance),
-        select(CoaxialFormulation, Val(:semicon_admittance), semicon_admittance),
-        select(CoaxialFormulation, Val(:earth_impedance), earth_impedance),
-        select(CoaxialFormulation, Val(:earth_admittance), earth_admittance),
-        select(CoaxialFormulation, Val(:shunt), shunt),
-        select(CoaxialFormulation, Val(:resistivity), resistivity),
-        select(CoaxialFormulation, Val(:earth_properties), earth_properties),
-        select(CoaxialFormulation, Val(:equivalent_earth), equivalent_earth),
-        select(CoaxialFormulation, Val(:modes), modes))
+        select(InternalImpedance.Formula => :schelkunoff1934, internal_impedance),
+        select(InsulationImpedance.Formula => :ametani1980, insulation_impedance),
+        select(InsulationAdmittance.Formula => :lossless, insulation_admittance),
+        select(SemiconAdmittance.Formula => :lossless, semicon_admittance),
+        select(earth, earth_impedance),
+        select(earth, earth_admittance),
+        select(Shunt.Formula => :series, shunt),
+        select(Resistivity.Formula => :linear, resistivity),
+        select(EarthProperties.Formula => :constant, earth_properties),
+        select(EquivalentEarth.Formula => :bottommost, equivalent_earth),
+        select(Union{Tuple{}, Modes.Formula} => :default, modes))
 end
 
 """
@@ -336,61 +338,52 @@ function FEM(; insulation_admittance = :default, semicon_admittance = :default,
         select(FEM, Val(:modes), modes), FormulationOptions(FEM; kw...))
 end
 
+# An option that is a formula is declared by the type of its values and the identifier of its
+# default, `Family.Formula => :id`. A type that includes `Tuple{}` has none, `()`, as a value too.
+# The value is given in the forms of a slot. Where it is not given, the second argument is the
+# declaration itself.
+select(option::Pair{<:Type, Symbol}, ::Pair{<:Type, Symbol}) = select(option, :default)
+select(option::Pair{<:Type, Symbol}, id::Symbol) = select(option, id => (;))
+function select(option::Pair{<:Type, Symbol}, selection::Pair{Symbol, <:NamedTuple})
+    (values, default), (id, options) = option, selection
+    return typeintersect(values, AbstractFormulation)(
+        Val(id === :default ? default : id); options...)
+end
+function select((values, _)::Pair{<:Type, Symbol}, formula)
+    formula isa values && return formula
+    family = parentmodule(typeintersect(values, AbstractFormulation))
+    throw(ArgumentError(
+        "the value of the option is no formula of $(nameof(family)); the formulas are " *
+        "$(family.FORMULAS)"))
+end
+
+# An earth slot contains the formulas of the pairs in the air, in the earth and across the
+# interface. One selection is that of the three keys. A selection by key leaves the others to
+# the default.
+function select(declared::NamedTuple{(:air, :earth, :mixed)},
+        selection::Union{Symbol, Pair, AbstractFormulation})
+    return select(declared, map(_ -> selection, declared))
+end
+
 # A `Symbol` is converted to its `Val`, and a `Pair` to its `Val` with options. A formula is
 # returned as it is, and so is `()`, which means no formula. Only a field whose type bound
 # includes `Tuple{}` accepts `()`.
-function select(
-        ::Type{F}, slot::Val, id::Symbol) where {F <: Union{CoaxialFormulation, FEM}}
-    return select(F, slot, Val(id))
+function select(::Type{FEM}, slot::Val, id::Symbol)
+    return select(FEM, slot, Val(id))
 end
-function select(::Type{F}, slot::Val,
-        selection::Pair{Symbol, <:NamedTuple}) where {F <: Union{CoaxialFormulation, FEM}}
-    return select(F, slot, Val(first(selection)); last(selection)...)
+function select(::Type{FEM}, slot::Val, selection::Pair{Symbol, <:NamedTuple})
+    return select(FEM, slot, Val(first(selection)); last(selection)...)
 end
-function select(::Type{F}, ::Val,
-        formula::Union{AbstractFormulation, Tuple{}}) where {F <:
-                                                             Union{CoaxialFormulation, FEM}}
+function select(::Type{FEM}, ::Val, formula::Union{AbstractFormulation, Tuple{}})
     return formula
 end
 # An identifier lifts through the family of the slot: the formulas that the struct declares
 # there.
-function select(::Type{F}, ::Val{S}, ::Val{ID};
-        kw...) where {F <: Union{CoaxialFormulation, FEM}, S, ID}
-    return typeintersect(fieldtype(F, S), AbstractFormulation)(Val(ID); kw...)
+function select(::Type{FEM}, ::Val{S}, ::Val{ID}; kw...) where {S, ID}
+    return typeintersect(fieldtype(FEM, S), AbstractFormulation)(Val(ID); kw...)
 end
 
 # The default formula of each slot, the one place it is read and changed.
-function select(::Type{CoaxialFormulation}, ::Val{:internal_impedance}, ::Val{:default}; kw...)
-    return InternalImpedance.Formula(Val(:schelkunoff1934); kw...)
-end
-function select(::Type{CoaxialFormulation}, ::Val{:insulation_impedance}, ::Val{:default}; kw...)
-    return InsulationImpedance.Formula(Val(:ametani1980); kw...)
-end
-function select(::Type{CoaxialFormulation}, ::Val{:insulation_admittance}, ::Val{:default}; kw...)
-    return InsulationAdmittance.Formula(Val(:lossless); kw...)
-end
-function select(::Type{CoaxialFormulation}, ::Val{:semicon_admittance}, ::Val{:default}; kw...)
-    return SemiconAdmittance.Formula(Val(:lossless); kw...)
-end
-function select(::Type{CoaxialFormulation}, ::Val{:earth_impedance}, ::Val{:default}; kw...)
-    return select(CoaxialFormulation, Val(:earth_impedance), Val(:martins2026); kw...)
-end
-function select(::Type{CoaxialFormulation}, ::Val{:earth_admittance}, ::Val{:default}; kw...)
-    return select(CoaxialFormulation, Val(:earth_admittance), Val(:martins2026); kw...)
-end
-function select(::Type{CoaxialFormulation}, ::Val{:shunt}, ::Val{:default}; kw...)
-    return Shunt.Formula(Val(:series); kw...)
-end
-function select(::Type{CoaxialFormulation}, ::Val{:resistivity}, ::Val{:default}; kw...)
-    return Resistivity.Formula(Val(:linear); kw...)
-end
-function select(::Type{CoaxialFormulation}, ::Val{:earth_properties}, ::Val{:default}; kw...)
-    return EarthProperties.Formula(Val(:constant); kw...)
-end
-function select(::Type{CoaxialFormulation}, ::Val{:equivalent_earth}, ::Val{:default}; kw...)
-    return EquivalentEarth.Formula(Val(:bottommost); kw...)
-end
-
 function select(::Type{FEM}, ::Val{:insulation_admittance}, ::Val{:default}; kw...)
     return InsulationAdmittance.Formula(Val(:lossless); kw...)
 end
@@ -405,24 +398,6 @@ function select(::Type{FEM}, ::Val{:earth_properties}, ::Val{:default}; kw...)
 end
 function select(::Type{FEM}, ::Val{:equivalent_earth}, ::Val{:default}; kw...)
     return EquivalentEarth.Formula(Val(:bottommost); kw...)
-end
-
-# An earth slot stores the formulas of the pairs in the air, in the earth and across the
-# interface. One selection fills the three keys. A selection by key leaves the others to the
-# default.
-function select(::Type{CoaxialFormulation},
-        ::Union{Val{:earth_impedance}, Val{:earth_admittance}}, ::Val{ID}; kw...) where {ID}
-    formula = EarthReturn.Formula(Val(ID); kw...)
-    return (air = formula, earth = formula, mixed = formula)
-end
-function select(::Type{CoaxialFormulation},
-        ::Union{Val{:earth_impedance}, Val{:earth_admittance}}, formula::EarthReturn.Formula)
-    return (air = formula, earth = formula, mixed = formula)
-end
-function select(::Type{CoaxialFormulation},
-        slot::Union{Val{:earth_impedance}, Val{:earth_admittance}}, selection::NamedTuple)
-    return merge(select(CoaxialFormulation, slot, Val(:default)),
-        map(formula -> select(CoaxialFormulation, slot, formula).air, selection))
 end
 
 """

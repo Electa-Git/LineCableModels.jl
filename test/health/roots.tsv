@@ -30,7 +30,7 @@ Commons.initialize_buffers	16	6
 Commons.integrate	20	14
 Commons.nominal	2	2
 Commons.resolve	18	18
-Commons.select	31	6
+Commons.select	23	5
 Commons.validate	74	31
 DataModel.@at	2	2
 DataModel.boundary	8	6
