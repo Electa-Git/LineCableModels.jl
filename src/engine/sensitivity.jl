@@ -82,8 +82,8 @@ end
 """
     sobol(quantity, results)
 
-Return the first-order Sobol index [Sobol2001](@cite) of each input with limits, the share of the
-variance of a quantity that is due to this input alone:
+Return the first-order Sobol index [Sobol2001](@cite) of each input with limits. For independent
+inputs, it is the share of the variance of a quantity that is due to this input alone:
 
 ```math
 S_i = \\frac{\\operatorname{Var}\\left(\\operatorname{E}(y \\mid x_i)\\right)}{\\operatorname{Var}(y)},
@@ -120,6 +120,10 @@ correlation that [`cor`](@ref Statistics.cor) returns.
   lists and of the formulas. Without any of them, it contains numbers.
 
 # Notes
+
+When draws of [`MonteCarlo`](@ref) are rejected, the accepted inputs can depend on each other. The
+estimate is then the correlation ratio of the quantity and the input over the accepted draws. It contains
+the influence of the inputs that change with this one, and is not the share of this input alone.
 
 The indices of independent inputs have the sum 1 when the quantity is a sum of functions of one
 input each. The rest of the variance is due to the interactions of the inputs. The estimate from

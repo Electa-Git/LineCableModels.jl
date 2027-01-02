@@ -24,6 +24,9 @@ against the analytical formulas.
   `cor(quantity, results)` their correlation, and `draws(quantity, results)` the random values, of
   which Statistics gives the mean, the standard deviation and the quantiles. The page
   [Parametric studies](docs/src/parametric.md) describes it.
+- `MonteCarlo(1000; max_rejections = 5000)` rejects the draws with which the wires of an armor or of a
+  screen do not fit on the layer inside them, and draws all inputs again until 1000 cables are accepted.
+  The field `rejections` of the results contains the number of rejected draws.
 - `distance(x, m)` and `far(x, m)` of a shape, a contour or a curve `x` give the radius of
   the largest circle about the point `m` that does not overlap `x`, and of the smallest
   circle about `m` that contains it. The point `m` defaults to the origin.
@@ -147,6 +150,8 @@ against the analytical formulas.
   `NominalPi(bothends(line, 1, :sheath))`.
 - `Terminal` throws `ArgumentError` for a name with a colon, as `Symbol("drain:core")`, because the
   label of a conductor, `cable:1:core`, separates the cable and the name by a colon.
+- Wires, strands and strips that do not fit on their circle throw `DataModel.OverlapError`. In 0.1.0
+  they threw `DomainError`.
 - An option outside its range throws `DomainError` with the name of the option and its
   range. In 0.1.0 some options threw `ArgumentError`. The exponent of the soil relations
   `:alipio2014` and `:portela1999` lies in [0, 1).

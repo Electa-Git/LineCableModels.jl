@@ -538,7 +538,7 @@ bore.
 # Errors
 
 - Throws `DimensionMismatch` when `lay` or `start_angle` has neither one value nor one per course.
-- Throws `DomainError` when a course does not fit on the course inside it.
+- Throws [`OverlapError`](@ref) when a course does not fit on the course inside it.
 - Throws `DomainError` when round wires do not fit in `boundary` at their radii, or when
   a rectangular strand crosses `boundary`.
 - Throws `DomainError` when the pressed wires have at least the area of `boundary`.
@@ -603,8 +603,8 @@ A wire follows the lay of its course and the lays inside its member, which each 
 # Errors
 
 - Throws `DimensionMismatch` when `lay` or `start_angle` has neither one value nor one per course.
-- Throws `DomainError` when a course does not fit on the course inside it, or when a member
-  crosses `boundary`.
+- Throws [`OverlapError`](@ref) when a course does not fit on the course inside it.
+- Throws `DomainError` when a member crosses `boundary`.
 """
 rope(member::AbstractCablePart; keywords...) = rope(boundary(member), member; keywords...)
 # The outline of the member is taken before the keyword `boundary` hides the function.
@@ -711,7 +711,7 @@ The tag is the role of the course, such as `:screen` or `:armor`.
 
 # Errors
 
-- Throws `DomainError` when the wires do not fit on their course.
+- Throws [`OverlapError`](@ref) when the wires do not fit on their course.
 """
 function wires(inner::Union{AbstractShape, AbstractCablePart}, material::CONDUCTOR;
         shape::Circular, n::Integer, lay,
@@ -747,7 +747,7 @@ thick as the tape. Its region is named `<tag>_fill`.
 
 # Errors
 
-- Throws `DomainError` when the strips do not fit on their course.
+- Throws [`OverlapError`](@ref) when the strips do not fit on their course.
 """
 function tape(inner::Union{AbstractShape, AbstractCablePart}, material::Material;
         w, t, n::Integer = 1, lay,

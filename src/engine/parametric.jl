@@ -20,6 +20,8 @@ struct ParametricResults{
     inputs::P
     "Formulas of each formulation, a named tuple with one value per input of the formulation."
     formulas::Q
+    "Number of draws of [`MonteCarlo`](@ref) that were rejected, zero in another study."
+    rejections::Int
 end
 
 Base.size(study::ParametricResults) = size(study.results)
@@ -58,6 +60,7 @@ function Base.show(io::IO, ::MIME"text/plain", study::ParametricResults)
         end
         foreach(name -> row(name, short(first(points)[name])), fixed)
     end
+    study.rejections > 0 && row("rejected draws", study.rejections)
     return nothing
 end
 
@@ -160,7 +163,8 @@ Compute the points of a study. Each problem is built once and computed with each
 
 - Throws `ArgumentError` when an option of the formulation has limits.
 - Throws the error of the first point whose problem cannot be built or computed, after a log
-  message with the point.
+  message with the point. `MonteCarlo` with `max_rejections` rejects the draws with which the wires
+  of a cable do not fit, and stops at that number of them.
 """
 function compute(problem::ParametricBuilder, formulation::ParametricBuilder,
         study::AbstractStudy = Combinatorial(); kw...)
@@ -170,12 +174,11 @@ function compute(problem::ParametricBuilder, formulation::ParametricBuilder,
         throw(ArgumentError("the option `$name` of the formulation has limits, which a study " *
                             "varies in a problem alone; give its values as a list, `$name in [...]`"))
     end
-    inputs = points(problem.inputs, study)
     formulas = points(formulation.inputs, Combinatorial())
     formulations = map(formulation.build, formulas)
-    computed = map(inputs) do point
+    function solve(build, point)
         try
-            built = problem.build(point)
+            built = build(point)
             options = map(value -> value isa Function ? value(point) : value, values(kw))
             map(formulation -> compute(built, formulation; options...), formulations)
         catch
@@ -183,9 +186,56 @@ function compute(problem::ParametricBuilder, formulation::ParametricBuilder,
             rethrow()
         end
     end
+    (; inputs, computed, rejections) = sweep(solve, problem, study)
     results = [computed[i][k]
                for i in CartesianIndices(inputs), k in CartesianIndices(formulas)]
-    return ParametricResults(results, study, problem.inputs, inputs, formulas)
+    return ParametricResults(results, study, problem.inputs, inputs, formulas, rejections)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the points of a study as `inputs`, the values of `solve(build, point)` at them as `computed`,
+and the number of rejected draws as `rejections`. The function `build` returns the problem at a
+point.
+"""
+function sweep(solve, problem::ParametricBuilder, study::AbstractStudy)
+    inputs = points(problem.inputs, study)
+    return (; inputs, computed = map(point -> solve(problem.build, point), inputs),
+        rejections = 0)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Draw all inputs until `study.n` draws are accepted. A draw is rejected when the problem throws an
+[`OverlapError`](@ref LineCableModels.DataModel.OverlapError) at one combination of the lists, because the
+draws are the same for each of them. The problems of a draw are all built before one is computed.
+"""
+function sweep(solve, problem::ParametricBuilder, study::MonteCarlo)
+    accepted, rejections = [], 0
+    while length(accepted) < study.n
+        draw = points(problem.inputs, MonteCarlo(1; study.rng))
+        inputs = dropdims(draw; dims = ndims(draw)) # the axis of its one draw
+        problems = similar(inputs, Any)
+        local k
+        try
+            for outer k in eachindex(inputs)
+                problems[k] = problem.build(inputs[k])
+            end
+        catch error
+            overlaps = error isa OverlapError
+            rejections += overlaps
+            overlaps && rejections < study.max_rejections && continue
+            @error "the study stops at the point $(inputs[k]); accepted draws: " *
+                   "$(length(accepted)), rejected draws: $rejections"
+            rethrow()
+        end
+        # The problem of each point is built already.
+        computed = map((built, point) -> solve(Returns(built), point), problems, inputs)
+        push!(accepted, (inputs, computed))
+    end
+    return (; inputs = stack(first, accepted), computed = stack(last, accepted), rejections)
 end
 
 """

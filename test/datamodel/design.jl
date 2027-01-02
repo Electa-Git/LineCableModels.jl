@@ -311,7 +311,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             @test last.(part.helices) == last.(own.helices)
             @test first(only(part.helices)).r == circle.r
         end
-        @test_throws DomainError repeat(strand, CircularPattern(3; r = 3.4e-3))
+        @test_throws LineCableModels.DataModel.OverlapError repeat(
+            strand, CircularPattern(3; r = 3.4e-3))
     end
 
     @testset "a fill takes the outlines of its outermost contents" begin
@@ -348,7 +349,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             Terminal(:core,
                 Group(Solid(:core_centre, Circular(2.0e-3), copper), course...)))
         # Seven such wires do not fit on the circle of six.
-        @test_throws DomainError repeat(wire, CircularPattern(7; r = 3.0e-3))
+        @test_throws LineCableModels.DataModel.OverlapError repeat(
+            wire, CircularPattern(7; r = 3.0e-3))
         # A region of a stranded part lies within its container.
         @test_throws "a region inside :core_fill must lie within its container" Stranded(
             :core_fill, Circular(4.0e-3), air,

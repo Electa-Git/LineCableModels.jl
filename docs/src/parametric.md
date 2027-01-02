@@ -100,6 +100,7 @@ the third argument of `compute`:
 | [`Combinatorial`](@ref)`(t = 5, rho = 9)` | 5 evenly spaced values of `t` and 9 of `rho`, with the nominal value added where it is none of them. The other inputs have their nominal values. |
 | [`Combinatorial`](@ref)`(5)` | 5 evenly spaced values of every input |
 | [`MonteCarlo`](@ref)`(2000)` | 2000 random draws, uniform between the limits |
+| [`MonteCarlo`](@ref)`(2000; max_rejections = 5000)` | random draws until the wires of 2000 cables fit, see [Wires that do not fit](@ref) |
 | [`LinearError`](@ref)`()` | nominal values with the standard deviation that follows from the limits, after `using Measurements` |
 
 The values are evenly spaced, or uniform, on the scale of the input. The scale is `:linear`, or
@@ -125,6 +126,55 @@ A study without a list, without evenly spaced values and without draws has one r
 a [`LineParameters`](@ref) as for the ordinary problem. A dot applies a function of a result to the
 results of every study: `f.(results)` is then a number.
 
+### Wires that do not fit
+
+The wires of an armor or of a screen lie side by side on the layer inside them. Between the limits of
+the dimensions, there can be cables whose wires would overlap. Such a cable cannot be built, and it
+stops the study with an [`OverlapError`](@ref LineCableModels.DataModel.OverlapError). `MonteCarlo` with
+`max_rejections` rejects the draw in place of it, and draws all inputs again:
+
+```@example parametric
+using Random: Xoshiro
+
+armored = @parametric begin
+    d = 2.0e-3 in percent(-10, 10) # [m]
+    cable = @design "armored_wire" begin
+        @terminal :core begin
+            core(copper; r = 10.0e-3) # [m]
+        end
+        insulation(below, xlpe; t = 5.0e-3 in percent(-10, 10)) # [m]
+        @terminal :armor begin
+            wires(below, copper; shape = Circular(d / 2), n = 50, lay = LayRatio(10))
+        end
+    end
+    system = @system "wire" begin # [m]
+        @at cable (0.0, -1.0) core = 1 armor = 2 # [m]
+    end
+    LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); # [Ω·m]
+        frequencies = [50.0]) # [Hz]
+end
+accepted = compute(armored, CoaxialFormulation(),
+    MonteCarlo(100; rng = Xoshiro(1), max_rejections = 1000))
+accepted.rejections
+```
+
+- The study has 100 accepted cables. The field `rejections` contains the number of rejected draws.
+- At `max_rejections` rejected draws, the study stops with the error of the last one. The log message
+  contains the numbers of accepted and of rejected draws.
+- Only wires, strands and strips that do not fit on their circle are a reason to reject a draw. Every
+  other error stops the study, such as cores that overlap on a circle of fixed radius. The radius of
+  cores that touch is written with the thickness of their insulation.
+- The draws are the same for each combination of the lists. A draw is rejected when the wires do not fit
+  at one of the combinations. With `n in [40, 50]` wires, the results of the 40 wires are those of the
+  cables on which 50 wires fit too.
+
+The accepted cables have the distribution of the inputs under the condition that the wires fit. In this
+distribution, the inputs are not independent: a thick wire is accepted on a thick insulation more often
+than on a thin one. `LinearError` keeps the independent inputs. When draws are rejected, its standard
+deviation is that of another set of cables.
+
+### Standard deviation of the inputs
+
 With `LinearError`, the standard deviation of an input is that of the uniform distribution
 between its limits, `(upper - lower) / (2√3)` on a linear scale. The propagation is described in
 [Uncertainty quantification](uncertainty.md).
@@ -137,7 +187,6 @@ a function of a [`LineParameters`](@ref), here the capacitance of a buried wire:
 
 ```@example parametric
 using Measurements, Statistics
-using Random: Xoshiro
 
 wire = @parametric begin
     xlpe = Material(:insulator;
@@ -176,6 +225,10 @@ of the change of the quantity when the input increases:
 ```@example parametric
 cor(capacitance, random)
 ```
+
+When draws are rejected, the inputs of the accepted cables depend on each other. The index of `sobol` is
+then the correlation ratio of the quantity and the input. It contains the influence of the other inputs
+that change with this one, and the indices of all inputs are no longer shares with the sum 1.
 
 A quantity can be an array. With `line -> imag.(line.Y)`, the values of each input are an array with
 the axes of `Y`, followed by those of the lists and of the formulas.
