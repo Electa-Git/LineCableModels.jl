@@ -306,9 +306,9 @@ The callables of a formula, with their arguments and returns, are listed in the 
 
 `CoaxialFormulation` is a struct of eleven typed slots and the tuple of its distinct formulas.
 A slot accepts `:id`, `:id => (key = value, ...)`, a `Formula` of its family
-or `:default`. The keyword constructor lifts each selection once, through the slot-tagged
-`select`, and one method of `select` per slot returns its default formula. The slot `modes`
-has no default formula: it accepts `()` for none, or a formula of `Modes`.
+or `:default`. The keyword constructor lifts each selection once, by `select`, and declares
+the default of each slot there, as `Resistivity.Formula => :linear`. The slot `modes` has no default
+formula: it accepts `()` for none, or a formula of `Modes`.
 
 The formulation has no options of its own. A quantity of the computation that a formula depends on
 is an option of that formula. The earth formulas that

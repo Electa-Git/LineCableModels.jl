@@ -75,9 +75,9 @@ end
                 fieldtype(constructor, slot), LineCableModels.AbstractFormula)
             Formula === Union{} && continue
             Family = parentmodule(Formula)
-            @test_throws ArgumentError LineCableModels.select(constructor, Val(slot), :unknown)
-            @test_throws "formula :unknown; the formulas are $(Family.FORMULAS)" LineCableModels.select(
-                constructor, Val(slot), :unknown)
+            @test_throws ArgumentError constructor(; slot => :unknown)
+            @test_throws "formula :unknown; the formulas are $(Family.FORMULAS)" constructor(;
+                slot => :unknown)
         end
         # The type of a built formula, with its options, is no identifier.
         @test_throws MethodError LineCableModels.defaults(

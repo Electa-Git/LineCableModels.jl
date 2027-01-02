@@ -180,13 +180,13 @@
     @testset "a slot takes an identifier, an identifier with options or a formula" begin
         Formula = Engine.Resistivity.Formula
         relation = Formula(Val(:linear))
-        @test select(CoaxialFormulation, Val(:resistivity), :linear) === relation
-        @test select(CoaxialFormulation, Val(:resistivity), :linear => (;)) === relation
-        @test select(CoaxialFormulation, Val(:resistivity), relation) === relation
-        @test_throws "the formulas are (:linear,)" select(CoaxialFormulation, Val(:resistivity), :quadratic)
-        @test_throws "the formulas are (:martins2026, :ideal, :gary1976, :wedepohl1973, :saad1996, :lucca1994, :martins2024, :ametani2009, :carson1926, :pollaczek1926, :papadopoulos2010, :wise1934, :wise1948, :pettersson1999, :xue2018)" select(
-            CoaxialFormulation, Val(:earth_impedance), :nonexistent)
-        @test_throws ArgumentError select(CoaxialFormulation, Val(:resistivity), :linear => (rate = 1.0,))
+        for resistivity in (:linear, :linear => (;), relation, :default)
+            @test CoaxialFormulation(; resistivity).resistivity === relation
+        end
+        @test_throws "the formulas are (:linear,)" CoaxialFormulation(resistivity = :quadratic)
+        @test_throws "the formulas are (:martins2026, :ideal, :gary1976, :wedepohl1973, :saad1996, :lucca1994, :martins2024, :ametani2009, :carson1926, :pollaczek1926, :papadopoulos2010, :wise1934, :wise1948, :pettersson1999, :xue2018)" CoaxialFormulation(
+            earth_impedance = :nonexistent)
+        @test_throws ArgumentError CoaxialFormulation(resistivity = :linear => (rate = 1.0,))
     end
 
     @testset "soil relations against 9676ae6c" begin
