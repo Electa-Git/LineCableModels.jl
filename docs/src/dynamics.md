@@ -6,7 +6,8 @@ CurrentModule = LineCableModels
 
 The power flow and the electromechanical transients of a network are computed by
 [PowerDynamics.jl](https://github.com/JuliaEnergy/PowerDynamics.jl). With the extension for that
-package, a line of the network is obtained from the π circuit of a cable or an overhead line.
+package, a line of the network is obtained from the π circuit of a cable or an overhead line, at the
+frequency of the network or over a range of frequencies.
 
 ## Loading the extension
 
@@ -78,10 +79,71 @@ cable = Library.PiLine(circuit; name = :cable, Vbase = 380.0, r_dst = 400 / 380)
 border = compile_line(cable; src = 1, dst = 2)
 ```
 
+## Frequency-dependent cable
+
+The resistance and the inductance of a cable depend on the frequency, by the skin effect and by the
+currents in the sheaths and in the earth. They determine the damping of the oscillations between the
+cable and a converter. For such a study, divide the cable into sections and give `compile_line` a vector
+with the circuit of each section, in order from `src` to `dst`. The frequencies of the line parameters are
+those of the study, and that of the network is one of them:
+
+```julia
+frequencies = sort([50.0; exp10.(range(0, log10(5000); length = 50))])
+line = compute(LineParametersProblem(system, earth; frequencies), CoaxialFormulation())
+
+section = NominalPi(bothends(line, 3e3, :sheath))    # 3 km, sheaths grounded at both ends
+cable = compile_line(fill(section, 4); Vbase = 30.0, src = 1, dst = 2)
+```
+
+The line is the cascade of its sections, with a series impedance between the shunt admittances. Each
+series impedance is that of several RL branches in parallel, the model of
+[Beerten2016](@cite). Their resistances and reactances are fitted to the series impedance of the
+circuits over their frequencies. They are positive, so that the line is passive at every frequency. The
+voltages of the shunts and the currents of the branches are states of the line.
+
+`solve_powerflow` and `initialize_from_pf` take the line as it is. Its model for the power flow is the
+`PiLine` with the same currents at the frequency of the network:
+
+```julia
+source = compile_bus(Library.SlackAlgebraic(; name = :source);
+    vidx = 1, pf = pfSlack(V = 1.0), Vbase = 30.0)
+load = compile_bus(Library.ConstantYLoad(; name = :load);
+    vidx = 2, pf = pfPQ(P = -0.2, Q = -0.05), Vbase = 30.0)
+
+network = Network([source, load], [cable])
+state = initialize_from_pf(network)
+jacobian_eigenvals(state)                            # frequencies and damping of the network [1/s]
+```
+
+Choose the load with care. A load of constant power, such as `PQLoad`, is unstable at the end of a line
+whose currents are states. This is so for `DynamicSeriesRLBranch` of PowerDynamics too.
+
+The cable of this page has a length of 12 km. The table gives the largest error of the currents into its
+two ends, with a voltage at one end and the other end short-circuited. The reference is the
+[`ExactPi`](@ref LineCableModels.Engine.LineModels.ExactPi) of the whole cable:
+
+| Sheaths | Sections | 250 Hz | 1 kHz | 2.5 kHz |
+|---|---|---|---|---|
+| grounded at both ends | 2 of 6 km | 0.08 % | 0.5 % | 3 % |
+| grounded at both ends | 4 of 3 km | 0.03 % | 0.1 % | 0.7 % |
+| grounded at both ends | 8 of 1.5 km | 0.02 % | 0.04 % | 0.1 % |
+| cross-bonded | 8 of 1.5 km | 0.4 % | 4 % | 15 % |
+
+At 50 Hz the error is less than 0.005 % in each row. With the resistance and the inductance of 50 Hz at
+all frequencies, the error of the cable with grounded sheaths is 65 % at 250 Hz.
+
+- A section of a cross-bonded cable is a major section, as in
+  `NominalPi(crossbonded(line, (500, 500, 500), :sheath))`. Its error is larger, because the line has no
+  coupling between the positive sequence and the others at the joints of the major sections.
+- The sections can be unlike, such as those of a cable followed by an overhead line. They have the same
+  frequencies.
+- The capacitance and the conductance are constant, those at the frequency of the network.
+- A circuit with one frequency gives a line with constant resistance, inductance and capacitance.
+
 ## Circuit of the line
 
-The component `PiLine` is algebraic. It represents the positive sequence at the frequency of the
-network, with one series impedance and a shunt admittance at each end:
+Both lines represent the positive sequence. The component `PiLine` is algebraic. It has the circuit at
+the frequency of the network, with one series impedance and a shunt admittance at each end:
 
 - The circuit has three conductors at its two ends, the phases, or it is the result of
   [`fortescue`](@ref LineCableModels.Engine.LineModels.fortescue) for them. Any other number throws an
