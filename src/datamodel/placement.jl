@@ -227,7 +227,8 @@ end
 
 Base.showerror(io::IO, error::OverlapError) = print(io, "OverlapError: ", error.msg)
 
-# Round wires on a circle keep the requested clearance along the chord between neighbors.
+# Round wires on a circle keep the requested clearance along the chord between neighbors. The
+# check leaves the lay out, because six equal wires around an equal wire overlap as helices.
 function validate(pattern::CircularPattern{T}, circle::Circular) where {T}
     pattern.n == 1 && return pattern
     intervals = abs(nominal(pattern.span) - 2π) <= tolerance(2π) ? pattern.n :

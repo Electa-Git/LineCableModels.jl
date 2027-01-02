@@ -27,6 +27,8 @@ against the analytical formulas.
 - `MonteCarlo(1000; max_rejections = 5000)` rejects the draws with which the wires of an armor or of a
   screen do not fit on the layer inside them, and draws all inputs again until 1000 cables are accepted.
   The field `rejections` of the results contains the number of rejected draws.
+- The keyword `gap_frac` of `wires` and `tape` declares the smallest clearance between neighboring wires or
+  strips, as a fraction of their width. With `gap_frac = overlength(lay, r) - 1`, they fit as helices.
 - `distance(x, m)` and `far(x, m)` of a shape, a contour or a curve `x` give the radius of
   the largest circle about the point `m` that does not overlap `x`, and of the smallest
   circle about `m` that contains it. The point `m` defaults to the origin.

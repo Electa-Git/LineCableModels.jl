@@ -164,6 +164,10 @@ accepted.rejections
 - Only wires, strands and strips that do not fit on their circle are a reason to reject a draw. Every
   other error stops the study, such as cores that overlap on a circle of fixed radius. The radius of
   cores that touch is written with the thickness of their insulation.
+- The wires fit when their declared cross-sections do not overlap. On their helix, they are wider along
+  the circle by the factor [`overlength`](@ref), 1.048 at the lay ratio of 10 in this example. A
+  clearance for this width is declared with the keyword `gap_frac` of [`wires`](@ref) and
+  [`tape`](@ref), as in `gap_frac = overlength(lay, r) - 1` for a course at the radius `r`.
 - The draws are the same for each combination of the lists. A draw is rejected when the wires do not fit
   at one of the combinations. With `n in [40, 50]` wires, the results of the 40 wires are those of the
   cables on which 50 wires fit too.

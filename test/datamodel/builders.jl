@@ -119,6 +119,23 @@ using LineCableModels.BaseGeometry: Contour
                 repeat(Solid(:wires, Circular(1.0e-3), copper),
                     CircularPattern(12; r = 10.0e-3 + 1.0e-3)), LayRatio(8), 10.0e-3 +
                                                                              1.0e-3))
+        # Six equal wires touch on an equal wire. With a clearance for their width on a helix
+        # they do not fit, and the twelve wires of the next course do.
+        r, lay = 1.0e-3, LayRatio(12)
+        course(n, inner; keywords...) = wires(
+            inner, copper; shape = Circular(r), n, lay, keywords...)
+        gap_frac = overlength(lay, 2r) - 1
+        @test length(course(6, Circular(r)).parts) == 6
+        @test_throws LineCableModels.DataModel.OverlapError course(6, Circular(r); gap_frac)
+        @test course(12, Circular(3r); gap_frac) == course(12, Circular(3r))
+        # Four strips that close the circle at their mean radius fit, and with the clearance only
+        # three of them do.
+        t = 0.1e-3
+        strips(n; keywords...) = tape(
+            Circular(r), copper; w = (r + t / 2) * π / 2, t, n, lay, keywords...)
+        @test length(strips(4).parts) == 4
+        @test_throws LineCableModels.DataModel.OverlapError strips(4; gap_frac)
+        @test strips(3; gap_frac) == strips(3)
         # A builder of a layer takes a part as it takes its outline.
         @test insulation(Solid(:rod, rod, copper), polymer; t = 1.0e-3) ==
               insulation(rod, polymer; t = 1.0e-3) ==
