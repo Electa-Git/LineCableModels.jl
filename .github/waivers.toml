@@ -224,3 +224,19 @@ file = "docs/build/theory/matrix.html"
 text = "Moved charge, one column for a unit charge of each conductor of the members, and one for a unit source"
 kind = "misfire"
 reason = "The rule read \"Moved\", \"one\" and \"one\" after the colon as three verbs in series, but the text is the definition of the field `charges`: the noun phrase \"Moved charge\", and the two kinds of column that the matrix has, one per unit charge of a conductor and one per unit source of an order at the bore."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.MicDrop"
+file = "docs/src/dynamics.md"
+text = "At 50 Hz the error is less than 0.005 % in each row."
+kind = "misfire"
+reason = "The rule read 'Hz the error is less than 0.' as a closing aphorism of the form 'X costs less than Y', with the decimal point of 0.005 % as its period; the text is a numerical bound on the error at 50 Hz, a frequency that the table above it does not list."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "docs/src/dynamics.md"
+text = "the cascade of its sections"
+kind = "misfire"
+reason = "The rule read 'cascade' as a figure for a chain of consequences, and here it is the circuit term for the sections of the cable connected end to end, from `src` to `dst`."

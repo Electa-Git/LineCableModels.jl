@@ -62,7 +62,9 @@ against the analytical formulas.
 - The extension that `using PowerDynamics` loads converts a π circuit to a line of PowerDynamics.
   `compile_line(circuit; Vbase = 30.0, src = 1, dst = 2)` returns the line between two buses, and
   `Library.PiLine(circuit; name = :cable, Vbase = 30.0)` the component. `Vbase` is that of
-  the buses in kV.
+  the buses in kV. With the circuits of the sections of a cable,
+  `compile_line(fill(section, 4); Vbase = 30.0, src = 1, dst = 2)` returns a line whose resistance and
+  inductance depend on the frequency, for the oscillations between a cable and a converter.
 - The extension that `using PowerImpedance` loads computes a line of a PowerImpedance network at each
   frequency of the network. `cable(system, earth, formulation, route)` returns a cable, and
   `overhead_line(system, earth, formulation, route)` an overhead line. The function `route(line)`

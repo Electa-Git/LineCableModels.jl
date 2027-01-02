@@ -19,7 +19,7 @@ LineCableModelsHarmonicPowerModelsExt	654	8	6	3	0	4	11	8
 LineCableModelsIntervalArithmeticExt	312	6	1	0	0	0	6	1
 LineCableModelsMakieExt	1253	23	1	0	0	7	23	18
 LineCableModelsMeasurementsExt	501	7	2	0	0	1	7	7
-LineCableModelsPowerDynamicsExt	364	4	3	0	0	5	6	4
+LineCableModelsPowerDynamicsExt	1629	11	9	0	0	13	19	4
 LineCableModelsPowerImpedanceExt	628	8	8	1	0	9	13	9
 LineModels	2633	27	21	2	2	33	46	1
 Materials	1479	28	14	3	0	23	56	0
@@ -28,4 +28,4 @@ ParametricInputs	2997	37	20	10	0	106	101	0
 Resistivity	431	7	5	1	1	4	10	10
 SemiconAdmittance	319	6	2	1	1	0	6	5
 Shunt	302	5	2	1	1	0	5	5
-total	126997	1170	397	87	33	2339	2571	479
+total	128262	1177	403	87	33	2347	2584	479

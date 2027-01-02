@@ -741,10 +741,18 @@ CI, because HarmonicPowerModels requires a later version of Julia than this pack
 ### Power-system dynamics
 
 `using PowerDynamics` loads `LineCableModelsPowerDynamicsExt`. The extension adds a method to `PiLine` of
-`PowerDynamics.Library` and one to `compile_line`, both on `PiModel`. The voltage base is a keyword of
+`PowerDynamics.Library` and two to `compile_line`, on a `PiModel` and on a vector of them. The voltage base is a keyword of
 both. It is not read from the buses, because PowerDynamics solves the power flow with the models given
 as `pf`, which do not receive the `Vbase` of their bus. `compile_line` stores the base in `src₊Vbase` and
 `dst₊Vbase` too, from which PowerDynamics computes the voltages in kV and the currents in kA at the ends.
+
+A vector of circuits is a line in sections, as a vector of `Section` is a route. Its states are the
+voltages of the shunts and the currents of the RL branches that `branches` fits to the series
+impedances. The impedance at the network frequency has a weight of 1000 in the fit, so that the power
+flow is that of `PiLine`. The line begins and ends with a series impedance, and not with the capacitance
+of a π circuit, because PowerDynamics cannot connect two capacitances of two lines at a bus. The
+equations are written out in `sections`. The same line made of `DynamicSeriesRLBranch` and
+`DynamicParallelRCShunt` of PowerDynamics takes four times as long to compile.
 
 The tests of the extension are a project of their own, `test/powerdynamics`, with a job in the CI,
 because PowerDynamics installs more than 200 packages.
