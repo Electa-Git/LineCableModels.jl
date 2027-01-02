@@ -212,6 +212,21 @@ function CircularPattern(n::Integer, inner::AbstractShape{T}, member::Rectangula
         n; r = far(inner)::T + gap + member.h / 2, start_angle, span, gap_frac)
 end
 
+"""
+$(TYPEDEF)
+
+Error of wires, strands or strips that would overlap on the circle of their
+[`CircularPattern`](@ref), such as the wires of an armor on a bedding that is too thin.
+
+$(TYPEDFIELDS)
+"""
+struct OverlapError <: Exception
+    "Number of members, their size and the circle, in words."
+    msg::String
+end
+
+Base.showerror(io::IO, error::OverlapError) = print(io, "OverlapError: ", error.msg)
+
 # Round wires on a circle keep the requested clearance along the chord between neighbors.
 function validate(pattern::CircularPattern{T}, circle::Circular) where {T}
     pattern.n == 1 && return pattern
@@ -219,7 +234,7 @@ function validate(pattern::CircularPattern{T}, circle::Circular) where {T}
                 pattern.n - 1
     chord = 2pattern.r * sin(pattern.span / intervals / 2)
     required = 2circle.r * (1 + pattern.gap_frac)
-    chord + tolerance(chord) >= required || throw(DomainError(pattern.n,
+    chord + tolerance(chord) >= required || throw(OverlapError(
         "$(pattern.n) wires of radius $(circle.r) m do not fit on a circle of radius " *
         "$(pattern.r) m with clearance fraction $(pattern.gap_frac)"))
     return pattern
@@ -229,7 +244,7 @@ end
 function validate(pattern::CircularPattern{T}, rectangle::Rectangular) where {T}
     occupied = pattern.n * rectangle.w * (1 + pattern.gap_frac)
     available = pattern.r * pattern.span
-    occupied <= available + tolerance(available) || throw(DomainError(pattern.n,
+    occupied <= available + tolerance(available) || throw(OverlapError(
         "$(pattern.n) strands of width $(rectangle.w) m do not fit along a circle of " *
         "radius $(pattern.r) m and span $(pattern.span) rad"))
     return pattern
@@ -475,7 +490,9 @@ Return the copies of `shape` at the places of `pattern`, in their order, by
 
 # Errors
 
-- Throws `DomainError` when the copies do not fit on the pattern.
+- Throws [`OverlapError`](@ref) when round wires do not fit on the circle of a [`CircularPattern`](@ref).
+- Throws `DomainError` when the copies do not fit on another pattern, or when sectors do not fit in
+  the span of theirs.
 """
 function Base.repeat(shape::AbstractShape, pattern::AbstractLayoutPattern)
     T = promote_type(eltype(shape), eltype(pattern))
@@ -500,7 +517,7 @@ Lengths are in \\[m\\] and the span in \\[rad\\].
 
 # Errors
 
-- Throws `DomainError` when the strips do not fit along the circle.
+- Throws [`OverlapError`](@ref) when the strips do not fit along the circle.
 """
 function Base.repeat(rectangle::Rectangular, pattern::CircularPattern)
     T = promote_type(eltype(rectangle), eltype(pattern))

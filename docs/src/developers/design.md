@@ -405,6 +405,11 @@ and the macros of Julia and of the user keep their tests of membership.
 from `@formulation`. An option of the computation given as a function is evaluated at each point. A new study is a type of `AbstractStudy` with a method of `points`, and
 `compute` takes it as it is.
 
+With `MonteCarlo`, `compute` takes the points of one draw at a time. It builds their problems first, and
+computes them when all are built. The draw is rejected when one of them throws an `OverlapError`, which
+`repeat` throws for wires, strands and strips that do not fit on a `CircularPattern`. Every other error stops the
+study.
+
 `compute` returns a `ParametricResults` for every `ParametricBuilder`, also for one result, because
 `sobol` and `cor` take the study, the inputs and their limits from it. `cor` has a method for the
 draws of `MonteCarlo` and one for `LinearError`. The second is in the Measurements extension, because it

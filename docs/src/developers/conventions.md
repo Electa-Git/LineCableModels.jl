@@ -37,6 +37,9 @@ An exception has the meaning that Julia gives its type:
   [`trefoil`](@ref). The value is the first argument.
 - `ArgumentError(message)`: an argument is not accepted as a whole, such as an unknown key of
   an options record or two terminals of one cable in contact.
+- `DataModel.OverlapError(message)`: wires, strands or strips overlap on the circle of their
+  `CircularPattern`. It is a type of the package, because `MonteCarlo` rejects a draw for this error
+  alone.
 - `DimensionMismatch(message)`: two sizes that must agree differ, such as the number of indices
   of a terminal in [`@trefoil`](@ref) and its three cables.
 - `error(message)`: a step fails for a reason outside the input, such as a Gmsh or GetDP

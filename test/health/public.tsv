@@ -65,6 +65,7 @@ DataModel.Group
 DataModel.LayAngle
 DataModel.LayRatio
 DataModel.LinearPattern
+DataModel.OverlapError
 DataModel.PackedShape
 DataModel.PerforatedShape
 DataModel.Pitch

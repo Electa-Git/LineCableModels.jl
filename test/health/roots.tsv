@@ -80,6 +80,7 @@ Engine.screened	2	2
 Engine.series!	2	2
 Engine.sobol	2	1
 Engine.sources	2	2
+Engine.sweep	2	1
 Engine.unknowns	2	2
 Engine.Γx	10	6
 Engine.Λ	13	9

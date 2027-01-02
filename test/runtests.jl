@@ -122,6 +122,7 @@ end
         include("engine/compute.jl")
         include("engine/parametric.jl")
         include("engine/sensitivity.jl")
+        include("engine/rejection.jl")
         include("engine/modes.jl")
         include("engine/eigentracking.jl")
         include("engine/interior.jl")

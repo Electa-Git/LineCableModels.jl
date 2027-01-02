@@ -20,7 +20,7 @@ using ..Materials: Material, resistivity
 using ..Earth: EarthLayer, EarthModel
 using ..BaseGeometry: Placement, Segment, far, centroid, parallel, perimeter
 using ..DataModel: AbstractShape, CableSystem, Solid, Circular, Tubular, SectorShaped,
-                   PerforatedShape, CableData, segments,
+                   PerforatedShape, CableData, OverlapError, segments,
                    CONDUCTOR, regions, terminals, boundary, r_in, r_ex,
                    solenoid_correction,
                    magnetic, hasconductor

@@ -78,13 +78,14 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         course = placements(CircularPattern(6; r = 3.0e-3), Circular(1.5e-3))
         @test length(course) == 6
         @test all(placement -> hypot(placement.x, placement.y) ≈ 3.0e-3, course)
-        @test_throws DomainError LineCableModels.validate(CircularPattern(7; r = 3.0e-3),
-            Circular(1.5e-3))
+        @test_throws LineCableModels.DataModel.OverlapError LineCableModels.validate(
+            CircularPattern(7; r = 3.0e-3), Circular(1.5e-3))
         # `repeat` returns the wire at each place, and refuses wires that do not fit.
         copies = repeat(Circular(1.5e-3), CircularPattern(6; r = 3.0e-3))
         @test all(copy -> copy.r == 1.5e-3, copies)
         @test centroid.(copies) ≈ 3.0e-3 .* cis.((0:5) .* (π / 3))
-        @test_throws DomainError repeat(Circular(1.5e-3), CircularPattern(7; r = 3.0e-3))
+        @test_throws LineCableModels.DataModel.OverlapError repeat(
+            Circular(1.5e-3), CircularPattern(7; r = 3.0e-3))
         # Two wires on a line lie a pitch apart about the center, and touch at the least.
         @test centroid.(repeat(Circular(1.0e-3), LinearPattern(2, 4.0e-3, π / 2))) ≈
               [-2.0e-3im, 2.0e-3im]
@@ -126,7 +127,8 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             copy -> (copy.ri, copy.ro, copy.span) == (sector.ri, sector.ro, sector.span),
             copies)
         @test [copy.at.φ for copy in copies] ≈ (0:11) .* (π / 6)
-        @test_throws DomainError repeat(strand, CircularPattern(13; r = 6.0e-3))
+        @test_throws LineCableModels.DataModel.OverlapError repeat(
+            strand, CircularPattern(13; r = 6.0e-3))
     end
 
     @testset "a circular pattern of radius zero turns a sector about its center" begin
