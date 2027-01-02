@@ -701,6 +701,10 @@ The tag is the role of the course, such as `:screen` or `:armor`.
 - `shape`: cross-section of one wire, a [`Circular`](@ref).
 - `n`: number of wires.
 - `lay`: lay of the course, as [`helical`](@ref) accepts it, at the radius of the course.
+- `gap_frac`: smallest clearance between neighbors, as a fraction of the diameter of a wire
+  \\[dimensionless\\]. Default: `0`, with which the circles of the wires can touch. Wires on a
+  helix do not overlap with `gap_frac = overlength(lay, r) - 1`, where `r` is the radius of
+  the course \\[m\\].
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
   relative permittivity and permeability.
 - `tag`: name of the regions of the wires. Default: `:wires`.
@@ -711,12 +715,12 @@ The tag is the role of the course, such as `:screen` or `:armor`.
 
 # Errors
 
-- Throws [`OverlapError`](@ref) when the wires do not fit on their course.
+- Throws [`OverlapError`](@ref) when the wires do not fit on their course at the clearance `gap_frac`.
 """
 function wires(inner::Union{AbstractShape, AbstractCablePart}, material::CONDUCTOR;
-        shape::Circular, n::Integer, lay,
+        shape::Circular, n::Integer, lay, gap_frac::Real = 0,
         fill = Material(:insulator; electric = (; rho = Inf)), tag = :wires)
-    pattern = CircularPattern(n, boundary(inner), shape)
+    pattern = CircularPattern(n, boundary(inner), shape; gap_frac)
     course = repeat(Solid(tag, shape, material), pattern)
     return Stranded(Symbol(tag, "_fill"), offset(inner, 2shape.r), fill,
         helical.(course, lay, pattern.r))
@@ -737,6 +741,10 @@ thick as the tape. Its region is named `<tag>_fill`.
 - `t`: thickness of the tape \\[m\\].
 - `n`: number of strips. Default: 1.
 - `lay`: lay of the tape, as [`helical`](@ref) accepts it, at the radius of the course.
+- `gap_frac`: smallest clearance between neighbors, as a fraction of the width of a strip
+  \\[dimensionless\\]. Default: `0`, with which the strips can close the circle. Strips on a
+  helix do not overlap with `gap_frac = overlength(lay, r) - 1`, where `r` is the radius of
+  the course \\[m\\].
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
   relative permittivity and permeability.
 - `tag`: name of the regions of the strips. Default: `:tape`.
@@ -747,13 +755,13 @@ thick as the tape. Its region is named `<tag>_fill`.
 
 # Errors
 
-- Throws [`OverlapError`](@ref) when the strips do not fit on their course.
+- Throws [`OverlapError`](@ref) when the strips do not fit on their course at the clearance `gap_frac`.
 """
 function tape(inner::Union{AbstractShape, AbstractCablePart}, material::Material;
-        w, t, n::Integer = 1, lay,
+        w, t, n::Integer = 1, lay, gap_frac::Real = 0,
         fill = Material(:insulator; electric = (; rho = Inf)), tag = :tape)
     strip = Rectangular(w, t)
-    pattern = CircularPattern(n, boundary(inner), strip)
+    pattern = CircularPattern(n, boundary(inner), strip; gap_frac)
     course = repeat(Solid(tag, strip, material), pattern)
     return Stranded(Symbol(tag, "_fill"), offset(inner, t), fill,
         helical.(course, lay, pattern.r))

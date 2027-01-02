@@ -158,7 +158,13 @@ or parts:
   distributed on a circle about the center of their frame. The radius of the circle is
   declared, as in `CircularPattern(n; r)`, or it follows from the outline `inner` on which
   the copies of `shape` lie, as in `CircularPattern(n, inner, shape)`. In this pattern, a
-  rectangular strand is bent into an annular sector of the same area.
+  rectangular strand is bent into an annular sector of the same area. Copies that overlap on
+  the circle throw an [`OverlapError`](@ref LineCableModels.DataModel.OverlapError). The
+  overlap is that of the declared cross-sections: six equal wires around an equal wire touch
+  each other, at any lay. The width of a wire or of a strip on a helix along the circle is its
+  declared width times its [`overlength`](@ref), 2.2 % more at a lay ratio of 15. A
+  clearance for this width is declared with the keyword `gap_frac` of the pattern or of the
+  builders [`wires`](@ref) and [`tape`](@ref), as in `gap_frac = overlength(lay, r) - 1`.
 - [`helical`](@ref)`(x, lay, r)`: region or part `x` on a helix of radius `r` about the axis
   of its frame. The radius is that of the course of `x`, such as `pattern.r` of the pattern
   that places it. For a round wire beside the axis, it is the distance of its center from the

@@ -75,13 +75,13 @@ cyclomatic	11	Electric	src/materials/Materials.jl
 arguments	11	CoaxialFormulation	src/engine/formulation.jl
 arguments	11	CoaxialFormulation	src/engine/formulation.jl
 arguments	10	stranded	src/datamodel/builders.jl
+arguments	9	tape	src/datamodel/builders.jl
 arguments	9	Formula	src/engine/internalimpedance/InternalImpedance.jl
 arguments	8	rope	src/datamodel/builders.jl
-arguments	8	tape	src/datamodel/builders.jl
+arguments	8	wires	src/datamodel/builders.jl
 arguments	8	earth_return	src/engine/assembly.jl
 arguments	8	across	src/engine/harmonics.jl
 arguments	8	loaded	src/engine/harmonics.jl
-arguments	7	wires	src/datamodel/builders.jl
 arguments	7	CircularPattern	src/datamodel/placement.jl
 arguments	7	CircularPattern	src/datamodel/placement.jl
 arguments	7	assemble!	src/engine/assembly.jl
